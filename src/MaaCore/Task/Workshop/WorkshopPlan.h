@@ -26,8 +26,7 @@ struct Level
 };
 enum class Order
 {
-    Ratio,
-    Gap,
+    Gap = 1,
     High,
     Low
 };
@@ -125,7 +124,7 @@ struct Plan
 {
     Book recipes;
     std::map<std::string, Level> levels;
-    Order order = Order::Ratio;
+    Order order = Order::Gap;
 
     int reserve(const std::string& id) const { return levels.contains(id) ? levels.at(id).reserve : 0; }
 
@@ -143,17 +142,24 @@ struct Plan
             if ((order == Order::High || order == Order::Low) && ra != rb) {
                 return order == Order::High ? ra > rb : ra < rb;
             }
-            int x = count(stock, a), y = count(stock, b);
-            int ta = levels.at(a).target, tb = levels.at(b).target;
-            if (order == Order::Gap && ta - x != tb - y) {
-                return ta - x > tb - y;
-            }
-            if (x * tb != y * ta) {
-                return x * tb < y * ta;
+            const int gap_a = levels.at(a).target - count(stock, a);
+            const int gap_b = levels.at(b).target - count(stock, b);
+            if (gap_a != gap_b) {
+                return gap_a > gap_b;
             }
             return a < b;
         });
         return ids;
+    }
+
+    // 交付加工前再检查一次本步原料。刚好剩下最低水位时允许加工。
+    bool can_consume(const Counts& stock, const std::string& id) const
+    {
+        const auto recipe = recipes.find(id);
+        return recipe != recipes.end() && !recipe->second.inputs.empty() &&
+               std::ranges::all_of(recipe->second.inputs, [&](const auto& input) {
+                   return count(stock, input.first) - input.second >= reserve(input.first);
+               });
     }
 
     // 先在副本上试算完整的一份。后续原料不可得时不会浪费前面准备的中间材料。

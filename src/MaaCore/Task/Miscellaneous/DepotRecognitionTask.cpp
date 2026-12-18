@@ -71,6 +71,7 @@ bool asst::DepotRecognitionTask::swipe_and_analyze()
 {
     LogTraceFunction;
     m_all_items.clear();
+    m_conflicting_item.clear();
 
     size_t pre_pos = 0ULL;
     while (true) {
@@ -92,7 +93,16 @@ bool asst::DepotRecognitionTask::swipe_and_analyze()
         pre_pos = cur_pos;
 
         auto cur_result = analyzer.get_result();
-        m_all_items.merge(std::move(cur_result));
+        m_all_items.merge(cur_result);
+        // merge 后剩余的是滑动重叠区域的物品。保留原有仓库结果，供消耗材料的任务判断是否需要复查。
+        for (const auto& [id, duplicate] : cur_result) {
+            if (duplicate.quantity != m_all_items.at(id).quantity) {
+                m_conflicting_item = id;
+                LogWarn << __FUNCTION__ << "Conflicting depot quantities" << id << m_all_items.at(id).quantity
+                        << duplicate.quantity;
+                break;
+            }
+        }
 
         future.wait();
         callback_analyze_result(false);

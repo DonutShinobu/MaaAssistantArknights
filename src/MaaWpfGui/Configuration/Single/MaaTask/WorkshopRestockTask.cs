@@ -28,8 +28,6 @@ public class WorkshopRestockTask : BaseTask, IJsonOnDeserialized
         IsEnable = false;
     }
 
-    public bool DryRun { get; set; } = true;
-
     public bool LinkPurple { get; set; } = true;
 
     public Dictionary<int, Level> Tiers { get; set; } = new()
@@ -41,11 +39,7 @@ public class WorkshopRestockTask : BaseTask, IJsonOnDeserialized
         [0] = new(0, 30),
     };
 
-    public int Order { get; set; }
-
-    public int Limit { get; set; } = 60;
-
-    public int LmdReserve { get; set; }
+    public int Order { get; set; } = 1;
 
     public List<string> Operators { get; set; } = ["年"];
 
@@ -62,12 +56,28 @@ public class WorkshopRestockTask : BaseTask, IJsonOnDeserialized
     public Dictionary<string, Adjustment> Levels { get; set; } = [];
 
     // 仅用于迁移旧版任务。旧版单项中的额外字段由 System.Text.Json 忽略。
+    [JsonPropertyName("DryRun")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public bool? LegacyDryRun { get; set; }
+
     public int? GoldTarget { get; set; }
 
     public int? FillerReserve { get; set; }
 
     public void OnDeserialized()
     {
+        // 原来只预览的任务必须由用户重新勾选后才实际加工。
+        if (LegacyDryRun == true)
+        {
+            IsEnable = false;
+        }
+
+        LegacyDryRun = null;
+        if (Order == 0)
+        {
+            Order = 1;
+        }
+
         if (GoldTarget == null && FillerReserve == null)
         {
             return;

@@ -23,5 +23,6 @@ protected:
     void swipe();
     std::unordered_map<std::string, ItemInfo> m_all_items;
     bool m_invalid_templates = false;
+    std::string m_conflicting_item;
 };
 }

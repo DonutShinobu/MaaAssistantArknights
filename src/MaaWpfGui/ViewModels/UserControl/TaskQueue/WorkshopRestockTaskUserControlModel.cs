@@ -50,7 +50,6 @@ public class WorkshopRestockTaskUserControlModel : TaskSettingsViewModel
     public static WorkshopRestockTaskUserControlModel Instance { get; } = new();
 
     public LocalizedObservableList<int> Orders { get; } = new(
-        (0, Prefix + "Ratio"),
         (1, Prefix + "Gap"),
         (2, Prefix + "High"),
         (3, Prefix + "Low"));
@@ -169,9 +168,7 @@ public class WorkshopRestockTaskUserControlModel : TaskSettingsViewModel
         return JObject.FromObject(new
         {
             order = task.Order,
-            dry_run = task.DryRun,
-            limit = task.Limit,
-            lmd_reserve = task.LmdReserve,
+            dry_run = false,
             operators,
             deer = task.Deer,
             white = task.White,

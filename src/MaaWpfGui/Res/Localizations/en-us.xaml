@@ -2384,29 +2384,26 @@ Right-clicking other options will check/uncheck this option simultaneously</syst
     <system:String x:Key="TaskQueue.WorkshopRestock.Deer.Tip" xml:space="preserve">Use selected recipes to build Karma and keep T1 and T2 reserves.&#10;At 36 Karma, only craft missing T4 items.</system:String>
     <system:String x:Key="TaskQueue.WorkshopRestock.DeerLog">Deer · Karma {3}/40 · morale {4}/24</system:String>
     <system:String x:Key="TaskQueue.WorkshopRestock.Done">Crafted {0} × 1 · {1} morale {4}</system:String>
-    <system:String x:Key="TaskQueue.WorkshopRestock.DryRun">Preview only</system:String>
-    <system:String x:Key="TaskQueue.WorkshopRestock.DryRun.Tip" xml:space="preserve">Check stock and preview the plan without using materials.&#10;Uncheck to craft.</system:String>
-    <system:String x:Key="TaskQueue.WorkshopRestock.Gap">Most units missing</system:String>
+    <system:String x:Key="TaskQueue.WorkshopRestock.Gap">Largest shortfall</system:String>
     <system:String x:Key="TaskQueue.WorkshopRestock.GoldTier">T5</system:String>
     <system:String x:Key="TaskQueue.WorkshopRestock.Green">T2 → T3</system:String>
     <system:String x:Key="TaskQueue.WorkshopRestock.GreenTier">T2</system:String>
     <system:String x:Key="TaskQueue.WorkshopRestock.Guard">Stopped. Check operator, recipe and morale.</system:String>
-    <system:String x:Key="TaskQueue.WorkshopRestock.High">T5 → T4 → T3 → T2</system:String>
+    <system:String x:Key="TaskQueue.WorkshopRestock.High">High tiers first</system:String>
     <system:String x:Key="TaskQueue.WorkshopRestock.Invalid">Set a target and select operators with allowed output tiers.</system:String>
-    <system:String x:Key="TaskQueue.WorkshopRestock.Limit">Per-run limit</system:String>
     <system:String x:Key="TaskQueue.WorkshopRestock.LinkPurple">Match T4 to T5 recipes</system:String>
     <system:String x:Key="TaskQueue.WorkshopRestock.LinkPurple.Tip" xml:space="preserve">If 10 T5 items need 2 T4 items each, stock 20.&#10;Use the largest requirement across recipes.&#10;Individual targets take priority.</system:String>
-    <system:String x:Key="TaskQueue.WorkshopRestock.Lmd">LMD reserve</system:String>
-    <system:String x:Key="TaskQueue.WorkshopRestock.Low">T2 → T3 → T4 → T5</system:String>
+    <system:String x:Key="TaskQueue.WorkshopRestock.Low">Low tiers first</system:String>
     <system:String x:Key="TaskQueue.WorkshopRestock.NavigationError">Cannot open workshop</system:String>
     <system:String x:Key="TaskQueue.WorkshopRestock.Order">Priority</system:String>
+    <system:String x:Key="TaskQueue.WorkshopRestock.Order.Tip" xml:space="preserve">Restock the most missing units first, across all tiers or within each tier.&#10;Craft missing ingredients first when possible.&#10;Skip recipes that would breach a minimum.</system:String>
     <system:String x:Key="TaskQueue.WorkshopRestock.Plan">First planned recipe · {0}</system:String>
     <system:String x:Key="TaskQueue.WorkshopRestock.Preview">{0}　{2} → {5}</system:String>
     <system:String x:Key="TaskQueue.WorkshopRestock.PurpleTier">T4</system:String>
     <system:String x:Key="TaskQueue.WorkshopRestock.Queue">Priority</system:String>
     <system:String x:Key="TaskQueue.WorkshopRestock.Queue.Tip" xml:space="preserve">Drag operators to reorder them, highest priority first.&#10;Check which tiers they may craft.&#10;CN server only.</system:String>
-    <system:String x:Key="TaskQueue.WorkshopRestock.Ratio">Lowest stock ratio</system:String>
     <system:String x:Key="TaskQueue.WorkshopRestock.RecipeError">Cannot verify recipe for {0}. Stopped.</system:String>
+    <system:String x:Key="TaskQueue.WorkshopRestock.Rescan">Conflicting counts for {0}. Scanning the depot again.</system:String>
     <system:String x:Key="TaskQueue.WorkshopRestock.Reserve">Keep</system:String>
     <system:String x:Key="TaskQueue.WorkshopRestock.Reset">Reset</system:String>
     <system:String x:Key="TaskQueue.WorkshopRestock.Satisfied">All stock targets met</system:String>

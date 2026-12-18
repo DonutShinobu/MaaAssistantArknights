@@ -31,7 +31,8 @@ int main()
 
     p.levels = { { "blue", { 100, 0 } }, { "gold", { 10, 0 } } };
     const Counts stock { { "blue", 60 }, { "gold", 1 }, { "rock", 100 } };
-    p.order = Order::Ratio;
+    assert(p.order == Order::Gap && p.ranked(stock).front() == "blue");
+    p.order = Order::High;
     assert(p.ranked(stock).front() == "gold");
     const Counts partial { { "blue", 60 }, { "green", 15 }, { "purple", 2 }, { "other", 1 } };
     Roster roster { { { "年", { 4, 3 }, 10 }, { "芳汀", { 1, 2 }, 6 } } };
@@ -55,6 +56,32 @@ int main()
     assert(p.ranked(stock).front() == "gold");
     p.order = Order::Low;
     assert(p.ranked(stock).front() == "blue");
+
+    // 高级优先也要逐级保留原料，紫材料目标为零仍可按需合成中间材料。
+    p.order = Order::High;
+    p.levels = { { "gold", { 10, 0 } }, { "purple", { 0, 10 } }, { "blue", { 0, 30 } } };
+    for (int purple : { 9, 10, 11, 12 }) {
+        const int missing = 12 - purple;
+        Counts inventory { { "purple", purple }, { "other", 1 }, { "blue", 30 + 2 * missing } };
+        assert(p.can_consume(inventory, "gold") == (missing == 0));
+        assert(p.next(inventory, { 3, 4 }) == (missing == 0 ? "gold" : "purple"));
+        assert(p.next(inventory, { 4 }).has_value() == (missing == 0));
+        std::vector<std::string> steps;
+        assert(p.simulate("gold", inventory, steps));
+        assert(static_cast<int>(steps.size()) == 1 + missing && steps.back() == "gold");
+        assert(inventory.at("purple") == 10 && inventory.at("blue") == 30);
+    }
+    const Counts blocked { { "purple", 11 }, { "other", 1 }, { "blue", 31 }, { "rock", 1 } };
+    assert(!p.can_consume(blocked, "gold") && !p.can_consume(blocked, "purple"));
+    assert(!p.next(blocked, { 3, 4 }));
+    p.levels["other"] = { 3, 0 };
+    assert(p.next(blocked, { 3, 4 }) == "other");
+    p.levels["another"] = { 1, 0 };
+    assert(p.next(blocked, { 3, 4 }) == "another");
+    assert(p.can_consume(blocked, "another"));
+    p.order = Order::Low;
+    assert(p.next(blocked, { 3, 4 }) == "other");
+    assert(!p.can_consume(blocked, "gold"));
 
     p.levels = { { "gold", { 10, 0 } }, { "white", { 0, 30 } } };
     const std::set<int> all { 1, 2, 3, 4 };

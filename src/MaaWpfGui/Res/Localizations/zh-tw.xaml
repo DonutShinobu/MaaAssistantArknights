@@ -2384,29 +2384,26 @@ DEBUG 目錄下儲存的圖片有數量限制，超出後會自動清理舊圖�
     <system:String x:Key="TaskQueue.WorkshopRestock.Deer.Tip" xml:space="preserve">優先用九色鹿加工所選材料累積因果。&#10;白綠材料會保留最低水位。&#10;因果達到 36 後，只合成不足的紫色材料。</system:String>
     <system:String x:Key="TaskQueue.WorkshopRestock.DeerLog">九色鹿　因果 {3}/40　心情 {4}/24</system:String>
     <system:String x:Key="TaskQueue.WorkshopRestock.Done">已加工 {0} × 1，{1} 剩餘 {4} 心情</system:String>
-    <system:String x:Key="TaskQueue.WorkshopRestock.DryRun">僅預覽</system:String>
-    <system:String x:Key="TaskQueue.WorkshopRestock.DryRun.Tip" xml:space="preserve">只查看庫存和補庫計畫，不消耗材料。&#10;取消勾選後才會實際合成。</system:String>
-    <system:String x:Key="TaskQueue.WorkshopRestock.Gap">絕對缺口最大優先</system:String>
+    <system:String x:Key="TaskQueue.WorkshopRestock.Gap">缺口數量最多優先</system:String>
     <system:String x:Key="TaskQueue.WorkshopRestock.GoldTier">金</system:String>
     <system:String x:Key="TaskQueue.WorkshopRestock.Green">綠合藍</system:String>
     <system:String x:Key="TaskQueue.WorkshopRestock.GreenTier">綠</system:String>
     <system:String x:Key="TaskQueue.WorkshopRestock.Guard">加工頁校驗未通過，已停止。請檢查幹員、配方和心情。</system:String>
-    <system:String x:Key="TaskQueue.WorkshopRestock.High">金 → 紫 → 藍 → 綠</system:String>
+    <system:String x:Key="TaskQueue.WorkshopRestock.High">高級材料優先</system:String>
     <system:String x:Key="TaskQueue.WorkshopRestock.Invalid">請設定至少一個合成目標，並選擇可用幹員和產物等級。</system:String>
-    <system:String x:Key="TaskQueue.WorkshopRestock.Limit">單輪最多加工</system:String>
     <system:String x:Key="TaskQueue.WorkshopRestock.LinkPurple">依金色配方補紫色材料</system:String>
     <system:String x:Key="TaskQueue.WorkshopRestock.LinkPurple.Tip" xml:space="preserve">金色材料目標為 10，每份用 2 個紫色材料，就備 20 個。&#10;多個配方取最大值，單獨設定的目標優先。</system:String>
-    <system:String x:Key="TaskQueue.WorkshopRestock.Lmd">龍門幣保留量</system:String>
-    <system:String x:Key="TaskQueue.WorkshopRestock.Low">綠 → 藍 → 紫 → 金</system:String>
+    <system:String x:Key="TaskQueue.WorkshopRestock.Low">低級材料優先</system:String>
     <system:String x:Key="TaskQueue.WorkshopRestock.NavigationError">無法進入加工站</system:String>
     <system:String x:Key="TaskQueue.WorkshopRestock.Order">合成順序</system:String>
+    <system:String x:Key="TaskQueue.WorkshopRestock.Order.Tip" xml:space="preserve">高級材料從金到綠，低級材料從綠到金。&#10;同級先補缺口數量最多的材料。&#10;原料不足時先嘗試補料，無法保留最低水位就略過。</system:String>
     <system:String x:Key="TaskQueue.WorkshopRestock.Plan">補庫計畫首項為 {0}</system:String>
     <system:String x:Key="TaskQueue.WorkshopRestock.Preview">{0}　{2} → {5}</system:String>
     <system:String x:Key="TaskQueue.WorkshopRestock.PurpleTier">紫</system:String>
     <system:String x:Key="TaskQueue.WorkshopRestock.Queue">幹員佇列</system:String>
     <system:String x:Key="TaskQueue.WorkshopRestock.Queue.Tip" xml:space="preserve">拖曳幹員調整順序，越靠上越優先。&#10;勾選該幹員可以合成的材料等級。&#10;僅支援中國服。</system:String>
-    <system:String x:Key="TaskQueue.WorkshopRestock.Ratio">庫存達成率最低優先</system:String>
     <system:String x:Key="TaskQueue.WorkshopRestock.RecipeError">未能確認 {0} 配方，已停止</system:String>
+    <system:String x:Key="TaskQueue.WorkshopRestock.Rescan">{0} 的庫存讀數不一致，正在重新辨識倉庫</system:String>
     <system:String x:Key="TaskQueue.WorkshopRestock.Reserve">最低水位</system:String>
     <system:String x:Key="TaskQueue.WorkshopRestock.Reset">還原預設</system:String>
     <system:String x:Key="TaskQueue.WorkshopRestock.Satisfied">目標庫存已滿足</system:String>

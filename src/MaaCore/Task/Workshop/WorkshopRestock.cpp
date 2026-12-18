@@ -38,15 +38,16 @@ public:
             }
         }
         const int preset = params.get("gold_target", 0);
-        const int order = params.get("order", 0);
-        limit = params.get("limit", 60);
+        const int order = params.get("order", static_cast<int>(Order::Gap));
+        // 仅兼容旧调用方显式传入的限制。新任务不设加工份数上限。
+        legacy_limit = params.get("limit", 0);
         const int floor = params.get("filler_reserve", 30);
-        lmd_floor = params.get("lmd_reserve", 0);
-        if (preset < 0 || preset > 999 || order < 0 || order > 3 || limit < 1 || limit > 300 || floor < 0 ||
-            floor > 9999 || lmd_floor < 0) {
+        legacy_lmd_floor = params.get("lmd_reserve", 0);
+        if (preset < 0 || preset > 999 || order < 0 || order > 3 || legacy_limit < 0 || floor < 0 || floor > 9999 ||
+            legacy_lmd_floor < 0) {
             return false;
         }
-        plan.order = static_cast<Order>(order);
+        plan.order = order == 0 ? Order::Gap : static_cast<Order>(order);
         for (const auto& [id, target] : gold_preset(plan.recipes, preset)) {
             plan.levels[id] = { target, 0 };
         }
@@ -117,8 +118,8 @@ private:
     std::array<bool, 3> fillers {};
     bool dry = true;
     bool deer = false;
-    int limit = 60;
-    int lmd_floor = 0;
+    int legacy_limit = 0;
+    int legacy_lmd_floor = 0;
     int finished = 0;
     bool final_scan_done = false;
     int cursor = 0;
@@ -140,8 +141,17 @@ private:
 
     bool scan()
     {
-        if (need_exit() || !ProcessTask(*this, { "DepotBegin" }).run() || !DepotRecognitionTask::_run()) {
-            return false;
+        for (int attempt = 0; attempt < 2; ++attempt) {
+            if (need_exit() || !ProcessTask(*this, { "DepotBegin" }).run() || !DepotRecognitionTask::_run()) {
+                return false;
+            }
+            if (m_conflicting_item.empty()) {
+                break;
+            }
+            if (attempt != 0) {
+                return false;
+            }
+            report("Rescan", m_conflicting_item);
         }
         stock.clear();
         byproducts.reset();
@@ -311,7 +321,7 @@ private:
         const int rank = carbon ? 2 : plan.recipes.at(id).rarity;
         const int cost = 1 << (rank - 1);
         const int lmd = carbon ? 0 : rank * 100;
-        if (count(stock, "4001") - lmd < lmd_floor) {
+        if ((!carbon && !plan.can_consume(stock, id)) || count(stock, "4001") - lmd < legacy_lmd_floor) {
             return Result::Unavailable;
         }
         const int before = karma;
@@ -349,6 +359,7 @@ private:
             report("Guard", id, name);
             return Result::Failed;
         }
+        const int mood_before = current_mood;
         report("Craft", id, name);
         // 确认按钮只点击一次。网络超时或结算页不明时绝不重放。
         if (need_exit() || !ctrler()->click(Point(1100, 632)) || !sleep(2850)) {
@@ -370,13 +381,15 @@ private:
             }
         }
         const auto after = ctrler()->get_image();
-        if (!workshop(after) || !read_operator(after, name)) {
+        if (!workshop(after) || !read_operator(after, name) || (name == Deer && current_mood >= mood_before)) {
             report("Guard", id, name);
             return Result::Failed;
         }
         report("Done", id, name);
         return Result::Done;
     }
+
+    bool can_continue() const { return !need_exit() && (legacy_limit == 0 || finished < legacy_limit); }
 
     bool run_deer(InfrastProcessingTask& processing)
     {
@@ -394,7 +407,7 @@ private:
         }
         report("DeerLog", {}, current);
         cursor = karma == 34 ? 1 : 0;
-        while (finished < limit && !need_exit()) {
+        while (can_continue()) {
             const auto purple = plan.next(stock, { 3 }, true);
             if (!purple || current_mood < 1) {
                 break;
@@ -444,7 +457,7 @@ private:
     bool run_queue(InfrastProcessingTask& processing)
     {
         current.clear();
-        while (finished < limit && !need_exit()) {
+        while (can_continue()) {
             const auto next = plan.next(stock, roster.available());
             if (!next) {
                 break;

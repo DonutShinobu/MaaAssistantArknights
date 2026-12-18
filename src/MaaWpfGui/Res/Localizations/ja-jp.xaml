@@ -2386,29 +2386,26 @@ MAA は非インストール型のアプリケーションであり、レジス�
     <system:String x:Key="TaskQueue.WorkshopRestock.Deer.Tip" xml:space="preserve">選んだ素材で因果を貯め、白と緑の素材は最低数を残します。&#10;因果が 36 以上なら不足している紫素材だけを加工します。</system:String>
     <system:String x:Key="TaskQueue.WorkshopRestock.DeerLog">九色鹿　因果 {3}/40　体力 {4}/24</system:String>
     <system:String x:Key="TaskQueue.WorkshopRestock.Done">{0} × 1 完了 · {1} の残り体力 {4}</system:String>
-    <system:String x:Key="TaskQueue.WorkshopRestock.DryRun">プレビューのみ</system:String>
-    <system:String x:Key="TaskQueue.WorkshopRestock.DryRun.Tip" xml:space="preserve">在庫の確認と予定の表示のみで素材は消費しません。&#10;チェックを外すと加工します。</system:String>
     <system:String x:Key="TaskQueue.WorkshopRestock.Gap">不足数が多い順</system:String>
     <system:String x:Key="TaskQueue.WorkshopRestock.GoldTier">金</system:String>
     <system:String x:Key="TaskQueue.WorkshopRestock.Green">緑 → 青</system:String>
     <system:String x:Key="TaskQueue.WorkshopRestock.GreenTier">緑</system:String>
     <system:String x:Key="TaskQueue.WorkshopRestock.Guard">確認失敗。担当とレシピ、体力を確認してください。</system:String>
-    <system:String x:Key="TaskQueue.WorkshopRestock.High">金 → 紫 → 青 → 緑</system:String>
+    <system:String x:Key="TaskQueue.WorkshopRestock.High">上級素材を優先</system:String>
     <system:String x:Key="TaskQueue.WorkshopRestock.Invalid">目標と担当者、加工可能な等級を設定してください。</system:String>
-    <system:String x:Key="TaskQueue.WorkshopRestock.Limit">1 回の上限</system:String>
     <system:String x:Key="TaskQueue.WorkshopRestock.LinkPurple">金素材に合わせて紫素材を補充</system:String>
     <system:String x:Key="TaskQueue.WorkshopRestock.LinkPurple.Tip" xml:space="preserve">金素材の目標が 10 個で、1 個に紫素材を 2 個使う場合は 20 個用意します。&#10;複数のレシピがあれば最大数を使い、個別設定を優先します。</system:String>
-    <system:String x:Key="TaskQueue.WorkshopRestock.Lmd">龍門幣保留額</system:String>
-    <system:String x:Key="TaskQueue.WorkshopRestock.Low">緑 → 青 → 紫 → 金</system:String>
+    <system:String x:Key="TaskQueue.WorkshopRestock.Low">下級素材を優先</system:String>
     <system:String x:Key="TaskQueue.WorkshopRestock.NavigationError">加工所に入れません</system:String>
     <system:String x:Key="TaskQueue.WorkshopRestock.Order">加工順</system:String>
+    <system:String x:Key="TaskQueue.WorkshopRestock.Order.Tip" xml:space="preserve">不足数が多い素材から補充します。&#10;等級を優先する場合は同じ等級内で不足数の多い順に補充します。&#10;原料を補充しても最低数を残せない場合はスキップします。</system:String>
     <system:String x:Key="TaskQueue.WorkshopRestock.Plan">最初の予定 · {0}</system:String>
     <system:String x:Key="TaskQueue.WorkshopRestock.Preview">{0}　{2} → {5}</system:String>
     <system:String x:Key="TaskQueue.WorkshopRestock.PurpleTier">紫</system:String>
     <system:String x:Key="TaskQueue.WorkshopRestock.Queue">優先順</system:String>
     <system:String x:Key="TaskQueue.WorkshopRestock.Queue.Tip" xml:space="preserve">ドラッグで並べ替えます。&#10;上にいる人から優先し、選択した等級の素材を加工します。&#10;中国版のみ対応。</system:String>
-    <system:String x:Key="TaskQueue.WorkshopRestock.Ratio">達成率が低い順</system:String>
     <system:String x:Key="TaskQueue.WorkshopRestock.RecipeError">{0} のレシピを確認できず停止</system:String>
+    <system:String x:Key="TaskQueue.WorkshopRestock.Rescan">{0} の数量が一致しないため、倉庫を再確認します</system:String>
     <system:String x:Key="TaskQueue.WorkshopRestock.Reserve">最低数</system:String>
     <system:String x:Key="TaskQueue.WorkshopRestock.Reset">戻す</system:String>
     <system:String x:Key="TaskQueue.WorkshopRestock.Satisfied">目標達成</system:String>
