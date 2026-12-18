@@ -2393,13 +2393,15 @@ MAA는 비설치형 응용 프로그램으로, 삭제 시 레지스트리 항목
     <system:String x:Key="TaskQueue.WorkshopRestock.High">상급 재료 우선</system:String>
     <system:String x:Key="TaskQueue.WorkshopRestock.Invalid">목표와 오퍼레이터 및 가공할 등급을 설정하세요.</system:String>
     <system:String x:Key="TaskQueue.WorkshopRestock.LinkPurple">금색 재료에 맞춰 보라색 보충</system:String>
-    <system:String x:Key="TaskQueue.WorkshopRestock.LinkPurple.Tip" xml:space="preserve">금색 재료 목표가 10개이고 한 개당 보라색 재료가 2개 필요하면 20개를 준비합니다.&#10;여러 조합법 중 최댓값을 쓰며 개별 설정을 우선합니다.</system:String>
+    <system:String x:Key="TaskQueue.WorkshopRestock.LinkPurple.Tip" xml:space="preserve">금색 재료 목표가 10개이고 한 개당 보라색 재료가 2개 필요하면 2배에서 40개를 준비합니다.&#10;여러 조합법 중 최댓값을 선택하며 개별 설정한 보라색 재료 목표에는 배율을 적용하지 않습니다.</system:String>
     <system:String x:Key="TaskQueue.WorkshopRestock.Low">하급 재료 우선</system:String>
+    <system:String x:Key="TaskQueue.WorkshopRestock.MultiplierUnit">배</system:String>
     <system:String x:Key="TaskQueue.WorkshopRestock.NavigationError">가공소 진입 실패</system:String>
     <system:String x:Key="TaskQueue.WorkshopRestock.Order">가공 순서</system:String>
     <system:String x:Key="TaskQueue.WorkshopRestock.Order.Tip" xml:space="preserve">부족한 수량이 많은 재료부터 보충합니다.&#10;등급 우선일 때는 같은 등급 안에서 부족한 수량이 많은 순으로 보충합니다.&#10;재료를 먼저 보충해도 최소량을 남길 수 없으면 건너뜁니다.</system:String>
     <system:String x:Key="TaskQueue.WorkshopRestock.Plan">첫 가공 예정 · {0}</system:String>
     <system:String x:Key="TaskQueue.WorkshopRestock.Preview">{0}　{2} → {5}</system:String>
+    <system:String x:Key="TaskQueue.WorkshopRestock.PurpleMultiplier">보라색 재료 목표 배율</system:String>
     <system:String x:Key="TaskQueue.WorkshopRestock.PurpleTier">보라</system:String>
     <system:String x:Key="TaskQueue.WorkshopRestock.Queue">우선순위</system:String>
     <system:String x:Key="TaskQueue.WorkshopRestock.Queue.Tip" xml:space="preserve">드래그하여 순서를 바꾸세요.&#10;위쪽부터 우선하며 선택한 등급의 재료를 가공합니다.&#10;중국 서버 전용입니다.</system:String>

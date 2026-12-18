@@ -2392,13 +2392,15 @@ Right-clicking other options will check/uncheck this option simultaneously</syst
     <system:String x:Key="TaskQueue.WorkshopRestock.High">High tiers first</system:String>
     <system:String x:Key="TaskQueue.WorkshopRestock.Invalid">Set a target and select operators with allowed output tiers.</system:String>
     <system:String x:Key="TaskQueue.WorkshopRestock.LinkPurple">Match T4 to T5 recipes</system:String>
-    <system:String x:Key="TaskQueue.WorkshopRestock.LinkPurple.Tip" xml:space="preserve">If 10 T5 items need 2 T4 items each, stock 20.&#10;Use the largest requirement across recipes.&#10;Individual targets take priority.</system:String>
+    <system:String x:Key="TaskQueue.WorkshopRestock.LinkPurple.Tip" xml:space="preserve">For 10 T5 items using 2 T4 items each, selecting 2× sets the T4 target to 40.&#10;Use the largest requirement across recipes.&#10;Individual T4 targets are unchanged.</system:String>
     <system:String x:Key="TaskQueue.WorkshopRestock.Low">Low tiers first</system:String>
+    <system:String x:Key="TaskQueue.WorkshopRestock.MultiplierUnit">×</system:String>
     <system:String x:Key="TaskQueue.WorkshopRestock.NavigationError">Cannot open workshop</system:String>
     <system:String x:Key="TaskQueue.WorkshopRestock.Order">Priority</system:String>
     <system:String x:Key="TaskQueue.WorkshopRestock.Order.Tip" xml:space="preserve">Restock the most missing units first, across all tiers or within each tier.&#10;Craft missing ingredients first when possible.&#10;Skip recipes that would breach a minimum.</system:String>
     <system:String x:Key="TaskQueue.WorkshopRestock.Plan">First planned recipe · {0}</system:String>
     <system:String x:Key="TaskQueue.WorkshopRestock.Preview">{0}　{2} → {5}</system:String>
+    <system:String x:Key="TaskQueue.WorkshopRestock.PurpleMultiplier">T4 target multiplier</system:String>
     <system:String x:Key="TaskQueue.WorkshopRestock.PurpleTier">T4</system:String>
     <system:String x:Key="TaskQueue.WorkshopRestock.Queue">Priority</system:String>
     <system:String x:Key="TaskQueue.WorkshopRestock.Queue.Tip" xml:space="preserve">Drag operators to reorder them, highest priority first.&#10;Check which tiers they may craft.&#10;CN server only.</system:String>

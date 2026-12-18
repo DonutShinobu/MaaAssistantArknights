@@ -38,9 +38,15 @@ public class WorkshopRestockTaskUserControlModel : TaskSettingsViewModel
 
     private WorkshopRestockTaskUserControlModel()
     {
+        for (int i = 1; i <= MaxPurpleMultiplier; ++i)
+        {
+            PurpleMultipliers.Add(i, i.ToString());
+        }
+
         LocalizationHelper.LanguageChanged += () =>
         {
             Orders.RefreshLocalization();
+            PurpleMultipliers.RefreshLocalization();
             RefreshNames();
         };
         SettingsViewModel.GuiSettings.OperNameLanguageChanged += RefreshNames;
@@ -75,6 +81,20 @@ public class WorkshopRestockTaskUserControlModel : TaskSettingsViewModel
         set
         {
             if (SetTaskConfig<WorkshopRestockTask>(t => t.LinkPurple == value, t => t.LinkPurple = value))
+            {
+                RefreshLevels(Settings);
+            }
+        }
+    }
+
+    public LocalizedObservableList<int> PurpleMultipliers { get; } = new();
+
+    public int PurpleMultiplier
+    {
+        get => Settings.PurpleMultiplier;
+        set
+        {
+            if (value is >= 1 and <= MaxPurpleMultiplier && SetTaskConfig<WorkshopRestockTask>(t => t.PurpleMultiplier == value, t => t.PurpleMultiplier = value))
             {
                 RefreshLevels(Settings);
             }
@@ -208,7 +228,8 @@ public class WorkshopRestockTaskUserControlModel : TaskSettingsViewModel
             {
                 if (ItemListHelper.ArkItems.GetValueOrDefault(input)?.Rarity == 3)
                 {
-                    linked[input] = Math.Max(linked.GetValueOrDefault(input), quantity * target);
+                    long required = (long)quantity * target * task.PurpleMultiplier;
+                    linked[input] = Math.Max(linked.GetValueOrDefault(input), (int)Math.Min(9999, required));
                 }
             }
         }

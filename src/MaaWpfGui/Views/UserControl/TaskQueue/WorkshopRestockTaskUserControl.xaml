@@ -50,7 +50,7 @@
         </DataTemplate>
     </UserControl.Resources>
     <StackPanel>
-        <DockPanel Margin="0,0,0,2">
+        <DockPanel Margin="0,0,0,1">
             <StackPanel
                 Margin="8,0,6,0"
                 VerticalAlignment="Center"
@@ -64,7 +64,7 @@
                 SelectedValue="{Binding Settings.Order}"
                 SelectedValuePath="Value" />
         </DockPanel>
-        <Grid Margin="0,1,0,2">
+        <Grid Margin="0,0,0,1">
             <StackPanel
                 Margin="8,0,0,0"
                 HorizontalAlignment="Left"
@@ -162,12 +162,39 @@
                 </DataTemplate>
             </ItemsControl.ItemTemplate>
         </ItemsControl>
-        <StackPanel Margin="0,4" Orientation="Horizontal">
-            <CheckBox MaxWidth="195" IsChecked="{Binding LinkPurple}">
-                <TextBlock Text="{DynamicResource TaskQueue.WorkshopRestock.LinkPurple}" TextWrapping="Wrap" />
-            </CheckBox>
-            <controls:TooltipBlock TooltipText="{DynamicResource TaskQueue.WorkshopRestock.LinkPurple.Tip}" />
-        </StackPanel>
+        <Grid Margin="0,0,2,1">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="76" />
+            </Grid.ColumnDefinitions>
+            <Grid HorizontalAlignment="Left" VerticalAlignment="Center">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <CheckBox IsChecked="{Binding LinkPurple}">
+                    <TextBlock Text="{DynamicResource TaskQueue.WorkshopRestock.LinkPurple}" TextWrapping="Wrap" />
+                </CheckBox>
+                <controls:TooltipBlock Grid.Column="1" TooltipText="{DynamicResource TaskQueue.WorkshopRestock.LinkPurple.Tip}" />
+            </Grid>
+            <hc:ComboBox
+                Grid.Column="1"
+                AutomationProperties.Name="{DynamicResource TaskQueue.WorkshopRestock.PurpleMultiplier}"
+                IsEnabled="{Binding LinkPurple}"
+                ItemsSource="{Binding PurpleMultipliers}"
+                SelectedValue="{Binding PurpleMultiplier}"
+                SelectedValuePath="Value"
+                ToolTip="{DynamicResource TaskQueue.WorkshopRestock.PurpleMultiplier}">
+                <hc:ComboBox.ItemTemplate>
+                    <DataTemplate>
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="{Binding Display}" />
+                            <TextBlock Margin="2,0,0,0" Text="{DynamicResource TaskQueue.WorkshopRestock.MultiplierUnit}" />
+                        </StackPanel>
+                    </DataTemplate>
+                </hc:ComboBox.ItemTemplate>
+            </hc:ComboBox>
+        </Grid>
         <Grid>
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*" />
@@ -205,7 +232,7 @@
                 Command="{s:Action AddOperator}"
                 Content="{DynamicResource Common.Add}" />
         </Grid>
-        <Grid Margin="8,4,1,1">
+        <Grid Margin="8,3,1,1">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="92" />
@@ -223,7 +250,7 @@
             </UniformGrid>
         </Grid>
         <ListBox
-            Margin="0,0,0,2"
+            Margin="0,0,0,1"
             Padding="0"
             HorizontalContentAlignment="Stretch"
             dd:DragDrop.DragDropContext="{Binding RelativeSource={RelativeSource Self}}"

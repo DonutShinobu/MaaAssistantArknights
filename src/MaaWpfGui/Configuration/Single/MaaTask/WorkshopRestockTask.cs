@@ -22,6 +22,8 @@ namespace MaaWpfGui.Configuration.Single.MaaTask;
 
 public class WorkshopRestockTask : BaseTask, IJsonOnDeserialized
 {
+    public const int MaxPurpleMultiplier = 10;
+
     public WorkshopRestockTask()
     {
         TaskType = TaskType.WorkshopRestock;
@@ -29,6 +31,8 @@ public class WorkshopRestockTask : BaseTask, IJsonOnDeserialized
     }
 
     public bool LinkPurple { get; set; } = true;
+
+    public int PurpleMultiplier { get; set; } = 1;
 
     public Dictionary<int, Level> Tiers { get; set; } = new()
     {
@@ -73,6 +77,7 @@ public class WorkshopRestockTask : BaseTask, IJsonOnDeserialized
         }
 
         LegacyDryRun = null;
+        PurpleMultiplier = Math.Clamp(PurpleMultiplier, 1, MaxPurpleMultiplier);
         if (Order == 0)
         {
             Order = 1;

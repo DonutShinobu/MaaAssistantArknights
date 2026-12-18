@@ -2394,13 +2394,15 @@ MAA は非インストール型のアプリケーションであり、レジス�
     <system:String x:Key="TaskQueue.WorkshopRestock.High">上級素材を優先</system:String>
     <system:String x:Key="TaskQueue.WorkshopRestock.Invalid">目標と担当者、加工可能な等級を設定してください。</system:String>
     <system:String x:Key="TaskQueue.WorkshopRestock.LinkPurple">金素材に合わせて紫素材を補充</system:String>
-    <system:String x:Key="TaskQueue.WorkshopRestock.LinkPurple.Tip" xml:space="preserve">金素材の目標が 10 個で、1 個に紫素材を 2 個使う場合は 20 個用意します。&#10;複数のレシピがあれば最大数を使い、個別設定を優先します。</system:String>
+    <system:String x:Key="TaskQueue.WorkshopRestock.LinkPurple.Tip" xml:space="preserve">金素材の目標が 10 個で、1 個に紫素材を 2 個使う場合、2 倍で 40 個用意します。&#10;複数のレシピでは最大値を取り、個別に設定した紫素材の目標には倍率を適用しません。</system:String>
     <system:String x:Key="TaskQueue.WorkshopRestock.Low">下級素材を優先</system:String>
+    <system:String x:Key="TaskQueue.WorkshopRestock.MultiplierUnit">倍</system:String>
     <system:String x:Key="TaskQueue.WorkshopRestock.NavigationError">加工所に入れません</system:String>
     <system:String x:Key="TaskQueue.WorkshopRestock.Order">加工順</system:String>
     <system:String x:Key="TaskQueue.WorkshopRestock.Order.Tip" xml:space="preserve">不足数が多い素材から補充します。&#10;等級を優先する場合は同じ等級内で不足数の多い順に補充します。&#10;原料を補充しても最低数を残せない場合はスキップします。</system:String>
     <system:String x:Key="TaskQueue.WorkshopRestock.Plan">最初の予定 · {0}</system:String>
     <system:String x:Key="TaskQueue.WorkshopRestock.Preview">{0}　{2} → {5}</system:String>
+    <system:String x:Key="TaskQueue.WorkshopRestock.PurpleMultiplier">紫素材の目標倍率</system:String>
     <system:String x:Key="TaskQueue.WorkshopRestock.PurpleTier">紫</system:String>
     <system:String x:Key="TaskQueue.WorkshopRestock.Queue">優先順</system:String>
     <system:String x:Key="TaskQueue.WorkshopRestock.Queue.Tip" xml:space="preserve">ドラッグで並べ替えます。&#10;上にいる人から優先し、選択した等級の素材を加工します。&#10;中国版のみ対応。</system:String>

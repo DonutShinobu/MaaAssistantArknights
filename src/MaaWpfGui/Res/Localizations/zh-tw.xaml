@@ -2392,13 +2392,15 @@ DEBUG 目錄下儲存的圖片有數量限制，超出後會自動清理舊圖�
     <system:String x:Key="TaskQueue.WorkshopRestock.High">高級材料優先</system:String>
     <system:String x:Key="TaskQueue.WorkshopRestock.Invalid">請設定至少一個合成目標，並選擇可用幹員和產物等級。</system:String>
     <system:String x:Key="TaskQueue.WorkshopRestock.LinkPurple">依金色配方補紫色材料</system:String>
-    <system:String x:Key="TaskQueue.WorkshopRestock.LinkPurple.Tip" xml:space="preserve">金色材料目標為 10，每份用 2 個紫色材料，就備 20 個。&#10;多個配方取最大值，單獨設定的目標優先。</system:String>
+    <system:String x:Key="TaskQueue.WorkshopRestock.LinkPurple.Tip" xml:space="preserve">金色材料目標為 10，每份用 2 個紫色材料，選 2 倍就備 40 個。&#10;多個配方取最大值，單獨設定的紫色材料目標不乘倍率。</system:String>
     <system:String x:Key="TaskQueue.WorkshopRestock.Low">低級材料優先</system:String>
+    <system:String x:Key="TaskQueue.WorkshopRestock.MultiplierUnit">倍</system:String>
     <system:String x:Key="TaskQueue.WorkshopRestock.NavigationError">無法進入加工站</system:String>
     <system:String x:Key="TaskQueue.WorkshopRestock.Order">合成順序</system:String>
     <system:String x:Key="TaskQueue.WorkshopRestock.Order.Tip" xml:space="preserve">高級材料從金到綠，低級材料從綠到金。&#10;同級先補缺口數量最多的材料。&#10;原料不足時先嘗試補料，無法保留最低水位就略過。</system:String>
     <system:String x:Key="TaskQueue.WorkshopRestock.Plan">補庫計畫首項為 {0}</system:String>
     <system:String x:Key="TaskQueue.WorkshopRestock.Preview">{0}　{2} → {5}</system:String>
+    <system:String x:Key="TaskQueue.WorkshopRestock.PurpleMultiplier">紫色材料目標倍率</system:String>
     <system:String x:Key="TaskQueue.WorkshopRestock.PurpleTier">紫</system:String>
     <system:String x:Key="TaskQueue.WorkshopRestock.Queue">幹員佇列</system:String>
     <system:String x:Key="TaskQueue.WorkshopRestock.Queue.Tip" xml:space="preserve">拖曳幹員調整順序，越靠上越優先。&#10;勾選該幹員可以合成的材料等級。&#10;僅支援中國服。</system:String>
