@@ -7,6 +7,15 @@ using namespace asst::workshop;
 
 int main()
 {
+    ByproductCheck check;
+    check.record(4);
+    assert(!check.needs_scan(4));
+    assert(check.needs_scan(3));
+    check.reset();
+    check.record(2);
+    assert(!check.needs_scan(3));
+    assert(check.needs_scan(1));
+
     Plan p;
     p.recipes = {
         { "green", { 1, { { "white", 3 } } } },

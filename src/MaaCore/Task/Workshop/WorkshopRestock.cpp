@@ -93,6 +93,7 @@ public:
 private:
     Plan plan;
     Counts stock;
+    ByproductCheck byproducts;
     std::vector<std::string> operators;
     std::array<bool, 3> fillers {};
     bool dry = true;
@@ -101,6 +102,7 @@ private:
     int limit = 60;
     int lmd_floor = 0;
     int finished = 0;
+    bool final_scan_done = false;
     int cursor = 0;
     std::string current;
     int current_mood = -1;
@@ -124,6 +126,7 @@ private:
             return false;
         }
         stock.clear();
+        byproducts.reset();
         for (const auto& [id, item] : m_all_items) {
             stock[id] = item.quantity;
         }
@@ -343,6 +346,7 @@ private:
         ++stock[id];
         stock["4001"] -= lmd;
         if (!carbon) {
+            byproducts.record(rank);
             for (const auto& [input, n] : plan.recipes.at(id).inputs) {
                 stock[input] -= n;
             }
@@ -453,6 +457,22 @@ private:
                 current.clear();
                 continue;
             }
+            if (byproducts.needs_scan(plan.recipes.at(*next).rarity)) {
+                if (!scan()) {
+                    report("ScanError");
+                    return false;
+                }
+                if (!plan.next(stock)) {
+                    final_scan_done = true;
+                    return true;
+                }
+                recipe_id.clear();
+                if (!processing.open_workshop()) {
+                    report("NavigationError");
+                    return false;
+                }
+                continue;
+            }
             const auto result = craft(*next, false);
             if (result != Result::Done) {
                 return result == Result::Unavailable;
@@ -501,7 +521,7 @@ private:
             return false;
         }
         // 从仓库重新读取实际结算结果，包含随机副产物。
-        if (!scan()) {
+        if (!final_scan_done && !scan()) {
             report("ScanError");
             return false;
         }

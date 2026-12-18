@@ -57,6 +57,18 @@ inline Counts gold_preset(const Book& book, int target)
     return levels;
 }
 
+// 副产品不会体现在主配方的扣减里。下一步可能用到它时先同步实际库存。
+struct ByproductCheck
+{
+    int highest = 0;
+
+    void record(int rarity) { highest = std::max(highest, rarity); }
+
+    bool needs_scan(int next_rarity) const { return next_rarity < highest; }
+
+    void reset() { highest = 0; }
+};
+
 struct Plan
 {
     Book recipes;
