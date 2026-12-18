@@ -15,13 +15,18 @@
 
 using System;
 using System.Collections.Generic;
+using System.Collections.ObjectModel;
 using System.Linq;
 using MaaWpfGui.Configuration.Single.MaaTask;
 using MaaWpfGui.Constants;
 using MaaWpfGui.Helper;
+using MaaWpfGui.Models;
 using MaaWpfGui.Services;
 using MaaWpfGui.Utilities.ValueType;
+using MaaWpfGui.ViewModels.UI;
 using Newtonsoft.Json.Linq;
+using Stylet;
+using static MaaWpfGui.Configuration.Single.MaaTask.WorkshopRestockTask;
 using static MaaWpfGui.Main.AsstProxy;
 
 namespace MaaWpfGui.ViewModels.UserControl.TaskQueue;
@@ -29,19 +34,17 @@ namespace MaaWpfGui.ViewModels.UserControl.TaskQueue;
 public class WorkshopRestockTaskUserControlModel : TaskSettingsViewModel
 {
     private const string Prefix = "TaskQueue.WorkshopRestock.";
-
-    private string _itemId = string.Empty;
-    private int _trigger;
-    private int _target;
-    private int _reserve;
+    private static readonly string[] TierKeys = ["WhiteTier", "GreenTier", "BlueTier", "PurpleTier", "GoldTier"];
 
     private WorkshopRestockTaskUserControlModel()
     {
         LocalizationHelper.LanguageChanged += () =>
         {
             Orders.RefreshLocalization();
-            NotifyOfPropertyChange(nameof(Materials));
+            RefreshNames();
         };
+        SettingsViewModel.GuiSettings.OperNameLanguageChanged += RefreshNames;
+        Queue.CollectionChanged += (_, _) => SaveQueue();
     }
 
     public static WorkshopRestockTaskUserControlModel Instance { get; } = new();
@@ -54,106 +57,84 @@ public class WorkshopRestockTaskUserControlModel : TaskSettingsViewModel
 
     public WorkshopRestockTask Settings => GetTaskConfig<WorkshopRestockTask>();
 
-    public string Queue
-    {
-        get => string.Join(" → ", Settings.Operators);
-        set
-        {
-            var names = value.Split(['→', '>', ',', '，', '、', ' ', '\n', '\r'], StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries).Distinct().ToList();
-            SetTaskConfig<WorkshopRestockTask>(t => t.Operators.SequenceEqual(names), t => t.Operators = names);
-        }
-    }
+    public IReadOnlyList<StockRow> Groups { get; private set => SetAndNotify(ref field, value); } = [];
 
-    public int GoldTarget
+    public ObservableCollection<OperatorRow> Queue { get; } = [];
+
+    public List<GenericCombinedData<string>> OperatorNames => [.. DataHelper.Operators.Values
+        .Where(oper => !string.IsNullOrWhiteSpace(oper.Name) && oper.Name != "九色鹿")
+        .DistinctBy(oper => oper.Name)
+        .OrderByDescending(oper => oper.Rarity)
+        .ThenBy(oper => oper.Name, StringComparer.CurrentCultureIgnoreCase)
+        .Select(oper => new GenericCombinedData<string>(DataHelper.GetLocalizedCharacterName(oper) ?? oper.Name!, oper.Name!))];
+
+    public string? OperSelect { get; set => SetAndNotify(ref field, value); }
+
+    public bool LinkPurple
     {
-        get => Settings.GoldTarget;
+        get => Settings.LinkPurple;
         set
         {
-            if (SetTaskConfig<WorkshopRestockTask>(t => t.GoldTarget == value, t => t.GoldTarget = value))
+            if (SetTaskConfig<WorkshopRestockTask>(t => t.LinkPurple == value, t => t.LinkPurple = value))
             {
-                LoadLevel();
-                NotifyOfPropertyChange(nameof(Summary));
+                RefreshLevels(Settings);
             }
         }
     }
 
-    public IEnumerable<KeyValuePair<string, string>> Materials => ItemListHelper.ArkItems
-        .Where(item => IsEliteItem(item.Key))
-        .OrderByDescending(item => item.Value.Rarity)
-        .ThenBy(item => item.Key, StringComparer.Ordinal)
-        .Select(item => KeyValuePair.Create(item.Key, item.Value.Name));
-
-    public string ItemId
+    public void AddOperator()
     {
-        get => _itemId;
-        set
+        if (string.IsNullOrEmpty(OperSelect) || OperSelect == "九色鹿" || Queue.Any(row => row.Name == OperSelect))
         {
-            if (!string.IsNullOrEmpty(value) && SetAndNotify(ref _itemId, value))
-            {
-                LoadLevel();
-            }
-        }
-    }
-
-    public int Trigger { get => _trigger; set => SetAndNotify(ref _trigger, value); }
-
-    public int Target { get => _target; set => SetAndNotify(ref _target, value); }
-
-    public int Reserve { get => _reserve; set => SetAndNotify(ref _reserve, value); }
-
-    public string Summary
-    {
-        get
-        {
-            var task = Settings;
-            var levels = Preset(task.GoldTarget);
-            foreach (var pair in task.Levels)
-            {
-                levels[pair.Key] = pair.Value;
-            }
-
-            return string.Join("\n", levels.Where(p => p.Value.Target > 0 || task.Levels.ContainsKey(p.Key))
-                .OrderByDescending(p => ItemListHelper.ArkItems.GetValueOrDefault(p.Key)?.Rarity)
-                .ThenBy(p => p.Key, StringComparer.Ordinal)
-                .Select(p => $"{ItemListHelper.ArkItems.GetValueOrDefault(p.Key)?.Name ?? p.Key}   {p.Value.Trigger} → {p.Value.Target}   /   {p.Value.Reserve}"));
-        }
-    }
-
-    public void SaveLevel()
-    {
-        if (!IsEliteItem(ItemId) || Trigger > Target || (Target > 0 && (Trigger == 0 || ItemListHelper.ArkItems[ItemId].Formula is not { Count: > 0 })))
-        {
-            GrowlHelper.Warning(LocalizationHelper.GetString(Prefix + "Invalid"));
             return;
         }
 
-        var levels = new Dictionary<string, WorkshopRestockTask.Level>(Settings.Levels)
-        {
-            [ItemId] = new(Trigger, Target, Reserve),
-        };
-        SetTaskConfig<WorkshopRestockTask>(_ => false, task => task.Levels = levels);
-        NotifyOfPropertyChange(nameof(Summary));
+        Queue.Add(new OperatorRow(OperSelect, OperSelect == "年" ? [4, 3] : [4, 3, 2, 1], SaveQueue));
+        OperSelect = null;
     }
 
-    public void ResetLevel()
-    {
-        var levels = new Dictionary<string, WorkshopRestockTask.Level>(Settings.Levels);
-        if (levels.Remove(ItemId))
-        {
-            SetTaskConfig<WorkshopRestockTask>(_ => false, task => task.Levels = levels);
-            NotifyOfPropertyChange(nameof(Summary));
-        }
+    public void RemoveOperator(OperatorRow row) => Queue.Remove(row);
 
-        LoadLevel();
+    public void ResetLevel(StockRow row)
+    {
+        var levels = new Dictionary<string, Adjustment>(Settings.Levels);
+        if (levels.Remove(row.Id))
+        {
+            Settings.Levels = levels;
+            RefreshLevels(Settings);
+        }
     }
 
     public override void RefreshUI(BaseTask baseTask)
     {
-        if (baseTask is WorkshopRestockTask)
+        if (baseTask is not WorkshopRestockTask task)
         {
+            return;
+        }
+
+        IsRefreshingUI = true;
+        try
+        {
+            OperSelect = null;
+            Queue.Clear();
+            foreach (var name in task.Operators)
+            {
+                Queue.Add(new OperatorRow(name, task.OperatorTiers.GetValueOrDefault(name) ?? [4, 3, 2, 1], SaveQueue));
+            }
+
+            var items = Materials().ToList();
+            Groups = [.. Enumerable.Range(0, 5).Reverse().Select(tier => new StockRow(this, tier, string.Empty, tier > 0)
+            {
+                Items = [.. items.Where(p => p.Value.Rarity == tier)
+                    .OrderBy(p => p.Key, StringComparer.Ordinal)
+                    .Select(p => new StockRow(this, tier, p.Key, p.Value.Formula is { Count: > 0 }))],
+            })];
+            RefreshLevels(task);
             Refresh();
-            ItemId = Materials.FirstOrDefault().Key ?? string.Empty;
-            LoadLevel();
+        }
+        finally
+        {
+            IsRefreshingUI = false;
         }
     }
 
@@ -164,65 +145,243 @@ public class WorkshopRestockTaskUserControlModel : TaskSettingsViewModel
             return (null, []);
         }
 
-        if ((!task.Deer && task.Operators.Count == 0) || task.Operators.Contains("九色鹿") || (task.GoldTarget == 0 && task.Levels.Count == 0))
+        var payload = BuildPayload(task);
+        if (payload == null)
         {
             Instances.TaskQueueViewModel.AddLog(LocalizationHelper.GetString(Prefix + "Invalid"), UiLogColor.Error);
             return (false, []);
         }
 
-        var levels = task.Levels.ToDictionary(p => p.Key, p => new { trigger = p.Value.Trigger, target = p.Value.Target, reserve = p.Value.Reserve });
-        var payload = JObject.FromObject(new
-        {
-            gold_target = task.GoldTarget,
-            order = task.Order,
-            dry_run = task.DryRun,
-            limit = task.Limit,
-            lmd_reserve = task.LmdReserve,
-            operators = task.Operators,
-            deer = task.Deer,
-            white = task.White,
-            green = task.Green,
-            carbon = task.Carbon,
-            filler_reserve = task.FillerReserve,
-            levels,
-        });
-
         var (ok, id) = Instances.AsstProxy.AsstAppendTaskWithEncoding(TaskType.WorkshopRestock, (AsstTaskType.WorkshopRestock, payload));
         return (ok, id > 0 ? [id] : []);
     }
 
-    private static bool IsEliteItem(string id) => id.Length == 5 && (id.StartsWith("30", StringComparison.Ordinal) || id.StartsWith("31", StringComparison.Ordinal))
-        && ItemListHelper.ArkItems.TryGetValue(id, out var item) && item.ClassifyType == "MATERIAL";
-
-    private static Dictionary<string, WorkshopRestockTask.Level> Preset(int count)
+    internal static JObject? BuildPayload(WorkshopRestockTask task)
     {
-        var result = new Dictionary<string, WorkshopRestockTask.Level>();
-        foreach (var (id, item) in ItemListHelper.ArkItems)
+        var levels = ResolveLevels(task);
+        var operators = task.Operators.Select(name => new { name, tiers = task.OperatorTiers.GetValueOrDefault(name) ?? [4, 3, 2, 1] }).ToList();
+        if ((!task.Deer && !operators.Any(op => op.tiers.Count > 0)) || task.Operators.Contains("九色鹿") ||
+            !levels.Values.Any(level => level.Target > 0) || task.Levels.Keys.Any(id => !levels.ContainsKey(id)))
         {
-            if (!IsEliteItem(id) || item.Rarity != 4 || item.Formula == null)
+            return null;
+        }
+
+        return JObject.FromObject(new
+        {
+            order = task.Order,
+            dry_run = task.DryRun,
+            limit = task.Limit,
+            lmd_reserve = task.LmdReserve,
+            operators,
+            deer = task.Deer,
+            white = task.White,
+            green = task.Green,
+            carbon = task.Carbon,
+
+            // 单项最低水位已包含垫刀保护，旧版全局下限不再额外叠加。
+            filler_reserve = 0,
+            levels = levels.ToDictionary(p => p.Key, p => new { target = p.Value.Target, reserve = p.Value.Reserve }),
+        });
+    }
+
+    private static IEnumerable<KeyValuePair<string, ArkItem>> Materials() => ItemListHelper.ArkItems
+        .Where(p => p.Key.Length == 5 && (p.Key.StartsWith("30", StringComparison.Ordinal) || p.Key.StartsWith("31", StringComparison.Ordinal))
+            && p.Value.ClassifyType == "MATERIAL" && p.Value.Rarity is >= 0 and <= 4);
+
+    // 单项修改仅覆盖被修改的列。金材料单项目标也参与紫材料的最大用量计算。
+    private static Dictionary<string, Level> ResolveLevels(WorkshopRestockTask task)
+    {
+        var levels = new Dictionary<string, Level>();
+        var linked = new Dictionary<string, int>();
+        foreach (var (id, item) in Materials().OrderByDescending(p => p.Value.Rarity))
+        {
+            var group = task.Tiers.GetValueOrDefault(item.Rarity) ?? new Level(0, 0);
+            var edit = task.Levels.GetValueOrDefault(id);
+            int target = item.Formula is { Count: > 0 } ? edit?.Target ?? linked.GetValueOrDefault(id, group.Target) : 0;
+            levels[id] = new(target, edit?.Reserve ?? group.Reserve);
+            if (!task.LinkPurple || item.Rarity != 4 || item.Formula == null)
             {
                 continue;
             }
 
-            result[id] = new(count, count, 0);
             foreach (var (input, quantity) in item.Formula)
             {
                 if (ItemListHelper.ArkItems.GetValueOrDefault(input)?.Rarity == 3)
                 {
-                    int target = Math.Max(result.GetValueOrDefault(input)?.Target ?? 0, quantity * count);
-                    result[input] = new(target, target, 0);
+                    linked[input] = Math.Max(linked.GetValueOrDefault(input), quantity * target);
                 }
             }
         }
 
-        return result;
+        return levels;
     }
 
-    private void LoadLevel()
+    private void RefreshNames()
     {
-        var level = Settings.Levels.GetValueOrDefault(ItemId) ?? Preset(GoldTarget).GetValueOrDefault(ItemId) ?? new(0, 0, 0);
-        Trigger = level.Trigger;
-        Target = level.Target;
-        Reserve = level.Reserve;
+        NotifyOfPropertyChange(nameof(OperatorNames));
+        foreach (var row in Queue)
+        {
+            row.RefreshName();
+        }
+
+        foreach (var group in Groups)
+        {
+            group.RefreshName();
+            foreach (var row in group.Items)
+            {
+                row.RefreshName();
+            }
+        }
+    }
+
+    private void SaveQueue()
+    {
+        if (IsRefreshingUI)
+        {
+            return;
+        }
+
+        var task = Settings;
+        task.Operators = [.. Queue.Select(row => row.Name)];
+        task.OperatorTiers = Queue.ToDictionary(row => row.Name, row => row.Tiers.OrderDescending().ToList());
+    }
+
+    private void RefreshLevels(WorkshopRestockTask task)
+    {
+        var levels = ResolveLevels(task);
+        foreach (var group in Groups)
+        {
+            group.Load(task.Tiers.GetValueOrDefault(group.Tier) ?? new Level(0, 0), false);
+            foreach (var row in group.Items)
+            {
+                row.Load(levels[row.Id], task.Levels.ContainsKey(row.Id));
+            }
+
+            group.ShowLinkedTargets(group.Tier == 3 && task.LinkPurple);
+        }
+    }
+
+    private void EditLevel(StockRow row, int? target, int? reserve)
+    {
+        if (IsRefreshingUI)
+        {
+            return;
+        }
+
+        var task = Settings;
+        if (row.Id.Length == 0)
+        {
+            task.Tiers = new(task.Tiers) { [row.Tier] = new(target ?? row.Target, reserve ?? row.Reserve) };
+        }
+        else
+        {
+            var previous = task.Levels.GetValueOrDefault(row.Id);
+            task.Levels = new(task.Levels) { [row.Id] = new(target ?? previous?.Target, reserve ?? previous?.Reserve) };
+        }
+
+        RefreshLevels(task);
+    }
+
+    public sealed class StockRow(WorkshopRestockTaskUserControlModel owner, int tier, string id, bool craftable) : PropertyChangedBase
+    {
+        private Level _level = new(0, 0);
+
+        public string Id { get; } = id;
+
+        public int Tier { get; } = tier;
+
+        public string Name => Id.Length == 0 ? LocalizationHelper.GetString(Prefix + TierKeys[Tier]) : ItemListHelper.GetItemName(Id) ?? Id;
+
+        public bool Craftable { get; } = craftable;
+
+        public int MaxTarget => Tier == 4 && Id.Length == 0 ? 999 : 9999;
+
+        public bool Linked { get; private set => SetAndNotify(ref field, value); }
+
+        public string Summary { get; private set => SetAndNotify(ref field, value); } = string.Empty;
+
+        public IReadOnlyList<StockRow> Items { get; init; } = [];
+
+        public bool Custom { get; private set => SetAndNotify(ref field, value); }
+
+        public int Target
+        {
+            get => _level.Target;
+            set
+            {
+                if (Craftable && value != Target)
+                {
+                    owner.EditLevel(this, value, null);
+                }
+            }
+        }
+
+        public int Reserve
+        {
+            get => _level.Reserve;
+            set
+            {
+                if (value != Reserve)
+                {
+                    owner.EditLevel(this, null, value);
+                }
+            }
+        }
+
+        internal void ShowLinkedTargets(bool enabled)
+        {
+            Linked = enabled;
+            if (enabled)
+            {
+                var values = Items.Select(row => row.Target).Where(target => target > 0).Distinct().Order().ToList();
+                Summary = values.Count switch {
+                    0 => "0",
+                    1 => values[0].ToString(),
+                    2 => $"{values[0]} / {values[1]}",
+                    _ => $"{values[0]}–{values[^1]}",
+                };
+            }
+        }
+
+        internal void RefreshName() => NotifyOfPropertyChange(nameof(Name));
+
+        internal void Load(Level level, bool custom)
+        {
+            Custom = custom;
+            if (_level != level)
+            {
+                _level = level;
+                NotifyOfPropertyChange(nameof(Target));
+                NotifyOfPropertyChange(nameof(Reserve));
+            }
+        }
+    }
+
+    public sealed class OperatorRow(string name, List<int> tiers, Action save) : PropertyChangedBase
+    {
+        public string Name { get; } = name;
+
+        public string DisplayName => DataHelper.GetLocalizedCharacterName(Name) ?? Name;
+
+        public HashSet<int> Tiers { get; } = [.. tiers];
+
+        public bool Gold { get => Tiers.Contains(4); set => SetTier(4, value, nameof(Gold)); }
+
+        public bool Purple { get => Tiers.Contains(3); set => SetTier(3, value, nameof(Purple)); }
+
+        public bool Blue { get => Tiers.Contains(2); set => SetTier(2, value, nameof(Blue)); }
+
+        public bool Green { get => Tiers.Contains(1); set => SetTier(1, value, nameof(Green)); }
+
+        internal void RefreshName() => NotifyOfPropertyChange(nameof(DisplayName));
+
+        private void SetTier(int tier, bool enabled, string property)
+        {
+            if (enabled ? Tiers.Add(tier) : Tiers.Remove(tier))
+            {
+                NotifyOfPropertyChange(property);
+                save();
+            }
+        }
     }
 }

@@ -40,7 +40,7 @@ public:
         const int preset = params.get("gold_target", 0);
         const int order = params.get("order", 0);
         limit = params.get("limit", 60);
-        floor = params.get("filler_reserve", 30);
+        const int floor = params.get("filler_reserve", 30);
         lmd_floor = params.get("lmd_reserve", 0);
         if (preset < 0 || preset > 999 || order < 0 || order > 3 || limit < 1 || limit > 300 || floor < 0 ||
             floor > 9999 || lmd_floor < 0) {
@@ -48,7 +48,7 @@ public:
         }
         plan.order = static_cast<Order>(order);
         for (const auto& [id, target] : gold_preset(plan.recipes, preset)) {
-            plan.levels[id] = { target, target, 0 };
+            plan.levels[id] = { target, 0 };
         }
         if (auto overrides = params.find<json::object>("levels")) {
             for (const auto& [id, level] : *overrides) {
@@ -56,13 +56,12 @@ public:
                     return false;
                 }
                 const int target = level.get("target", 0);
-                const int trigger = level.get("trigger", target);
                 const int reserve = level.get("reserve", 0);
-                if (target < 0 || target > 9999 || trigger < 0 || trigger > target || reserve < 0 || reserve > 9999 ||
-                    (target > 0 && (!plan.recipes.contains(id) || trigger == 0))) {
+                if (target < 0 || target > 9999 || reserve < 0 || reserve > 9999 ||
+                    (target > 0 && !plan.recipes.contains(id))) {
                     return false;
                 }
-                plan.levels[id] = { trigger, target, reserve };
+                plan.levels[id] = { target, reserve };
             }
         }
         dry = params.get("dry_run", true);
@@ -80,25 +79,44 @@ public:
             }
         }
         if (auto queue = params.find<json::array>("operators")) {
-            for (const auto& name : *queue) {
-                if (!name.is_string() || name.as_string().empty() || name.as_string() == Deer) {
+            std::set<std::string> seen;
+            for (const auto& entry : *queue) {
+                Worker worker;
+                if (entry.is_string()) {
+                    // 旧版姓名队列不限制产物等级。
+                    worker.name = entry.as_string();
+                }
+                else if (entry.is_object()) {
+                    worker.name = entry.get("name", std::string {});
+                    auto tiers = entry.find<json::array>("tiers");
+                    if (!tiers) {
+                        return false;
+                    }
+                    worker.tiers.clear();
+                    for (const auto& tier : *tiers) {
+                        if (!tier.is_number() || tier.as_integer() < 1 || tier.as_integer() > 4) {
+                            return false;
+                        }
+                        worker.tiers.insert(tier.as_integer());
+                    }
+                }
+                if (worker.name.empty() || worker.name == Deer || !seen.emplace(worker.name).second) {
                     return false;
                 }
-                operators.emplace_back(name.as_string());
+                roster.workers.emplace_back(std::move(worker));
             }
         }
-        return (deer || !operators.empty()) && !plan.levels.empty();
+        return (deer || !roster.available().empty()) && !plan.levels.empty();
     }
 
 private:
     Plan plan;
     Counts stock;
     ByproductCheck byproducts;
-    std::vector<std::string> operators;
+    Roster roster;
     std::array<bool, 3> fillers {};
     bool dry = true;
     bool deer = false;
-    int floor = 30;
     int limit = 60;
     int lmd_floor = 0;
     int finished = 0;
@@ -316,7 +334,7 @@ private:
                 report("Guard", id, name);
                 return Result::Failed;
             }
-            if (actual - input.second < (carbon ? 0 : std::max(floor, plan.reserve(input.first)))) {
+            if (actual - input.second < (carbon ? 0 : plan.reserve(input.first))) {
                 return Result::Unavailable;
             }
         }
@@ -362,7 +380,7 @@ private:
 
     bool run_deer(InfrastProcessingTask& processing)
     {
-        if (!plan.next(stock, true)) {
+        if (!plan.next(stock, { 3 }, true)) {
             return true;
         }
         const auto selected = processing.select_restock_operator({ std::string(Deer) }, 1);
@@ -377,7 +395,7 @@ private:
         report("DeerLog", {}, current);
         cursor = karma == 34 ? 1 : 0;
         while (finished < limit && !need_exit()) {
-            const auto purple = plan.next(stock, true);
+            const auto purple = plan.next(stock, { 3 }, true);
             if (!purple || current_mood < 1) {
                 break;
             }
@@ -401,7 +419,7 @@ private:
                     continue;
                 }
                 auto choices =
-                    type == 2 ? std::vector<std::string> { std::string(Carbon) } : plan.candidates(stock, type, floor);
+                    type == 2 ? std::vector<std::string> { std::string(Carbon) } : plan.candidates(stock, type);
                 for (const auto& choice : choices) {
                     const auto result = craft(choice, true);
                     if (result == Result::Failed) {
@@ -427,42 +445,17 @@ private:
     {
         current.clear();
         while (finished < limit && !need_exit()) {
-            const auto first = plan.next(stock);
-            if (!first) {
+            const auto next = plan.next(stock, roster.available());
+            if (!next) {
                 break;
             }
-            if (current.empty()) {
-                if (operators.empty()) {
-                    report("Unavailable", *first);
-                    break;
-                }
-                int minimum = 1;
-                while (minimum < 8 && !plan.next(stock, false, minimum)) {
-                    minimum *= 2;
-                }
-                const auto selected = processing.select_restock_operator(operators, minimum);
-                if (!selected) {
-                    report("Unavailable", *first);
-                    return workshop(ctrler()->get_image());
-                }
-                if (!read_operator(ctrler()->get_image(), *selected)) {
-                    report("Guard", *first, *selected);
-                    return false;
-                }
-                std::erase(operators, *selected);
-            }
-            // 年额外消耗 2 点心情。高耗配方暂时做不了时，按原排序查找可加工的缺口。
-            const auto next = plan.next(stock, false, current_mood - (current == "年" ? 2 : 0));
-            if (!next) {
-                current.clear();
-                continue;
-            }
-            if (byproducts.needs_scan(plan.recipes.at(*next).rarity)) {
+            const int tier = plan.recipes.at(*next).rarity;
+            if (byproducts.needs_scan(tier)) {
                 if (!scan()) {
                     report("ScanError");
                     return false;
                 }
-                if (!plan.next(stock)) {
+                if (!plan.next(stock, roster.available())) {
                     final_scan_done = true;
                     return true;
                 }
@@ -473,10 +466,33 @@ private:
                 }
                 continue;
             }
+            const auto names = roster.candidates(tier);
+            if (names.empty()) {
+                break;
+            }
+            if (names.front() != current) {
+                const auto selected = processing.select_restock_operator(names, 1 << (tier - 1));
+                if (!selected) {
+                    report("Unavailable", *next);
+                    if (need_exit() || !workshop(ctrler()->get_image())) {
+                        return false;
+                    }
+                    roster.selected(tier, {}, 0);
+                    current.clear();
+                    continue;
+                }
+                if (!read_operator(ctrler()->get_image(), *selected)) {
+                    report("Guard", *next, *selected);
+                    return false;
+                }
+                roster.selected(tier, current, current_mood);
+                continue;
+            }
             const auto result = craft(*next, false);
             if (result != Result::Done) {
                 return result == Result::Unavailable;
             }
+            roster.selected(tier, current, current_mood);
         }
         return !need_exit();
     }
@@ -497,7 +513,10 @@ private:
                 callback(AsstMsg::SubTaskExtraInfo, info);
             }
         }
-        auto first = plan.next(stock);
+        auto first = deer ? plan.next(stock, { 3 }, true) : std::nullopt;
+        if (!first) {
+            first = plan.next(stock, roster.available());
+        }
         if (!first) {
             report(plan.ranked(stock).empty() ? "Satisfied" : "Blocked");
             return true;

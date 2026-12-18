@@ -21,7 +21,6 @@ using Book = std::map<std::string, Recipe>;
 
 struct Level
 {
-    int trigger = 0;
     int target = 0;
     int reserve = 0;
 };
@@ -69,29 +68,72 @@ struct ByproductCheck
     void reset() { highest = 0; }
 };
 
+struct Worker
+{
+    std::string name;
+    std::set<int> tiers { 1, 2, 3, 4 };
+    int mood = 24;
+
+    bool can_craft(int rarity) const
+    {
+        return tiers.contains(rarity) && mood >= (1 << (rarity - 1)) + (name == "年" ? 2 : 0);
+    }
+};
+
+struct Roster
+{
+    std::vector<Worker> workers;
+
+    std::set<int> available() const
+    {
+        std::set<int> tiers;
+        for (const auto& worker : workers) {
+            for (int tier : worker.tiers) {
+                if (worker.can_craft(tier)) {
+                    tiers.insert(tier);
+                }
+            }
+        }
+        return tiers;
+    }
+
+    std::vector<std::string> candidates(int tier) const
+    {
+        std::vector<std::string> names;
+        for (const auto& worker : workers) {
+            if (worker.can_craft(tier)) {
+                names.emplace_back(worker.name);
+            }
+        }
+        return names;
+    }
+
+    // 本轮只跳过未选中干员的当前品级。其余品级仍可能有足够心情。
+    void selected(int tier, const std::string& name, int mood)
+    {
+        for (auto& worker : workers) {
+            if (worker.name == name) {
+                worker.mood = mood;
+                break;
+            }
+            worker.tiers.erase(tier);
+        }
+    }
+};
+
 struct Plan
 {
     Book recipes;
     std::map<std::string, Level> levels;
-    std::set<std::string> active;
     Order order = Order::Ratio;
 
     int reserve(const std::string& id) const { return levels.contains(id) ? levels.at(id).reserve : 0; }
 
-    // 触发后保持目标，避免补一件刚好越过触发线便停下。
-    std::vector<std::string> ranked(const Counts& stock)
+    std::vector<std::string> ranked(const Counts& stock) const
     {
         std::vector<std::string> ids;
         for (const auto& [id, level] : levels) {
-            int have = count(stock, id);
-            if (have >= level.target) {
-                active.erase(id);
-                continue;
-            }
-            if (have < level.trigger) {
-                active.insert(id);
-            }
-            if (active.contains(id)) {
+            if (count(stock, id) < level.target) {
                 ids.emplace_back(id);
             }
         }
@@ -141,25 +183,24 @@ struct Plan
         return true;
     }
 
-    // 每次只提交第一步，完成后根据新库存重排。
-    std::optional<std::string> next(const Counts& stock, bool purple_only = false, int mood_budget = 24)
+    // 每次只提交第一步。整条配方均须有允许的干员，九色鹿只做可直接加工的紫材料。
+    std::optional<std::string> next(const Counts& stock, const std::set<int>& tiers, bool direct_only = false) const
     {
         for (const auto& id : ranked(stock)) {
-            const auto& recipe = recipes.at(id);
-            if (purple_only && recipe.rarity != 3) {
+            if (!tiers.contains(recipes.at(id).rarity)) {
                 continue;
             }
             auto copy = stock;
             std::vector<std::string> steps;
-            if (simulate(id, copy, steps) && (!purple_only || steps.size() == 1) &&
-                (1 << (recipes.at(steps.front()).rarity - 1)) <= mood_budget) {
+            if (simulate(id, copy, steps) && (!direct_only || steps.size() == 1) &&
+                std::ranges::all_of(steps, [&](const auto& step) { return tiers.contains(recipes.at(step).rarity); })) {
                 return steps.front();
             }
         }
         return std::nullopt;
     }
 
-    std::vector<std::string> candidates(const Counts& stock, int input_rarity, int floor) const
+    std::vector<std::string> candidates(const Counts& stock, int input_rarity) const
     {
         std::vector<std::string> result;
         for (const auto& [id, recipe] : recipes) {
@@ -167,7 +208,7 @@ struct Plan
                 continue;
             }
             const auto& [input, amount] = *recipe.inputs.begin();
-            if (count(stock, input) - amount >= std::max(floor, reserve(input))) {
+            if (count(stock, input) - amount >= reserve(input)) {
                 result.emplace_back(id);
             }
         }
