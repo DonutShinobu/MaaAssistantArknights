@@ -153,4 +153,19 @@ jobs:
           [本版源码](https://github.com/$GITHUB_REPOSITORY/tree/$sha) · [构建记录](https://github.com/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID)
           EOF
           gh release create "$TAG" "packages/$file" "packages/$file.sha256" --repo "$GITHUB_REPOSITORY" \
-            --target "$sha" --title "$TAG" --latest --notes-file notes.txt
+            --target "$sha" --title "$TAG" --draft --notes-file notes.txt
+          # Anonymous clients can use the release asset without spending REST API quota.
+          id=$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json databaseId --jq .databaseId)
+          hash=$(cut -d' ' -f1 "packages/$file.sha256")
+          gh api "repos/$GITHUB_REPOSITORY/releases/$id" | jq -e \
+            --arg tag "$TAG" --arg file "$file" --arg hash "$hash" \
+            --arg root "https://github.com/$GITHUB_REPOSITORY/releases" '
+              select(.tag_name == $tag and .prerelease == false)
+              | [.assets[] | select(.name == $file and .state == "uploaded" and .digest == ("sha256:" + $hash))
+                 | {id, url, state, digest, size, name, content_type,
+                    browser_download_url: ($root + "/download/" + $tag + "/" + $file)}] as $assets
+              | select($assets | length == 1)
+              | {tag_name, name, body, draft: false, prerelease, html_url: ($root + "/tag/" + $tag), assets: $assets}
+            ' > packages/workshop.json
+          gh release upload "$TAG" packages/workshop.json --repo "$GITHUB_REPOSITORY"
+          gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --draft=false --latest
