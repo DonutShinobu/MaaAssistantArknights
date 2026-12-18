@@ -2393,7 +2393,7 @@ MAA는 비설치형 응용 프로그램으로, 삭제 시 레지스트리 항목
     <system:String x:Key="TaskQueue.WorkshopRestock.High">상급 재료 우선</system:String>
     <system:String x:Key="TaskQueue.WorkshopRestock.Invalid">목표와 오퍼레이터 및 가공할 등급을 설정하세요.</system:String>
     <system:String x:Key="TaskQueue.WorkshopRestock.LinkPurple">금색 재료에 맞춰 보라색 보충</system:String>
-    <system:String x:Key="TaskQueue.WorkshopRestock.LinkPurple.Tip" xml:space="preserve">금색 재료 목표가 10개이고 한 개당 보라색 재료가 2개 필요하면 2배에서 40개를 준비합니다.&#10;여러 조합법 중 최댓값을 선택하며 개별 설정한 보라색 재료 목표에는 배율을 적용하지 않습니다.</system:String>
+    <system:String x:Key="TaskQueue.WorkshopRestock.LinkPurple.Tip" xml:space="preserve">금색 재료 조합법별 최대 요구량에 배율을 곱합니다.&#10;해당 조합법이 없는 보라색 재료는 금색 재료의 공통 목표에 배율을 곱합니다.&#10;목표가 10개이고 2배이면 20개입니다.&#10;보라색 재료의 개별 설정을 우선합니다.</system:String>
     <system:String x:Key="TaskQueue.WorkshopRestock.Low">하급 재료 우선</system:String>
     <system:String x:Key="TaskQueue.WorkshopRestock.MultiplierUnit">배</system:String>
     <system:String x:Key="TaskQueue.WorkshopRestock.NavigationError">가공소 진입 실패</system:String>

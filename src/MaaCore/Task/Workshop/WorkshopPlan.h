@@ -42,6 +42,10 @@ inline Counts gold_preset(const Book& book, int target)
 {
     Counts levels;
     for (const auto& [id, recipe] : book) {
+        if (recipe.rarity == 3 && !recipe.inputs.empty()) {
+            // 没有上位金配方的紫材料也按每份用 1 个备货，保留已计算的更高需求。
+            levels.try_emplace(id, target);
+        }
         if (recipe.rarity != 4) {
             continue;
         }

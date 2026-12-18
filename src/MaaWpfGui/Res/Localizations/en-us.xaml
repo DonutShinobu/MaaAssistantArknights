@@ -2392,7 +2392,7 @@ Right-clicking other options will check/uncheck this option simultaneously</syst
     <system:String x:Key="TaskQueue.WorkshopRestock.High">High tiers first</system:String>
     <system:String x:Key="TaskQueue.WorkshopRestock.Invalid">Set a target and select operators with allowed output tiers.</system:String>
     <system:String x:Key="TaskQueue.WorkshopRestock.LinkPurple">Match T4 to T5 recipes</system:String>
-    <system:String x:Key="TaskQueue.WorkshopRestock.LinkPurple.Tip" xml:space="preserve">For 10 T5 items using 2 T4 items each, selecting 2× sets the T4 target to 40.&#10;Use the largest requirement across recipes.&#10;Individual T4 targets are unchanged.</system:String>
+    <system:String x:Key="TaskQueue.WorkshopRestock.LinkPurple.Tip" xml:space="preserve">Multiply the largest T5 recipe requirement by the selected factor.&#10;For T4 items with no T5 recipe, multiply the group T5 target instead (10 at 2× gives 20).&#10;Individual T4 targets take priority.</system:String>
     <system:String x:Key="TaskQueue.WorkshopRestock.Low">Low tiers first</system:String>
     <system:String x:Key="TaskQueue.WorkshopRestock.MultiplierUnit">×</system:String>
     <system:String x:Key="TaskQueue.WorkshopRestock.NavigationError">Cannot open workshop</system:String>

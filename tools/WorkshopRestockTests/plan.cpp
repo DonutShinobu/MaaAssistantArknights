@@ -18,15 +18,19 @@ int main()
 
     Plan p;
     p.recipes = {
-        { "green", { 1, { { "white", 3 } } } },
-        { "blue", { 2, { { "green", 5 } } } },
-        { "purple", { 3, { { "blue", 2 } } } },
-        { "other", { 3, { { "rock", 1 } } } },
-        { "gold", { 4, { { "purple", 2 }, { "other", 1 } } } },
+        { "green", { 1, { { "white", 3 } } } },    { "blue", { 2, { { "green", 5 } } } },
+        { "purple", { 3, { { "blue", 2 } } } },    { "other", { 3, { { "rock", 1 } } } },
+        { "unlinked", { 3, { { "rock", 2 } } } },  { "gold", { 4, { { "purple", 2 }, { "other", 1 } } } },
         { "another", { 4, { { "purple", 1 } } } },
     };
     auto levels = gold_preset(p.recipes, 10);
-    assert(levels.size() == 4 && levels.at("purple") == 20 && levels.at("other") == 10);
+    assert(levels.size() == 5 && levels.at("purple") == 20 && levels.at("other") == 10);
+    assert(levels.at("unlinked") == 10 && gold_preset(p.recipes, 0).at("unlinked") == 0);
+    p.levels = { { "unlinked", { levels.at("unlinked"), 0 } } };
+    assert(p.next({ { "unlinked", 9 }, { "rock", 2 } }, { 3 }) == "unlinked");
+    assert(!p.next({ { "unlinked", 10 }, { "rock", 2 } }, { 3 }));
+    p.levels["rock"] = { 0, 1 };
+    assert(!p.next({ { "unlinked", 9 }, { "rock", 2 } }, { 3 }));
     assert(levels.at("gold") == 10 && levels.at("another") == 10);
 
     p.levels = { { "blue", { 100, 0 } }, { "gold", { 10, 0 } } };

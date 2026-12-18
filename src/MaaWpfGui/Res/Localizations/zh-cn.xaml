@@ -2392,7 +2392,7 @@ DEBUG 目录下保存的图片有数量限制，超出后会自动清理旧图�
     <system:String x:Key="TaskQueue.WorkshopRestock.High">高级材料优先</system:String>
     <system:String x:Key="TaskQueue.WorkshopRestock.Invalid">请设置至少一个合成目标，并选择可用干员和产物等级。</system:String>
     <system:String x:Key="TaskQueue.WorkshopRestock.LinkPurple">按金配方补紫材料</system:String>
-    <system:String x:Key="TaskQueue.WorkshopRestock.LinkPurple.Tip" xml:space="preserve">金材料目标为 10，每份用 2 个紫材料，选 2 倍就备 40 个。&#10;多个配方取最大值，单独设置的紫材料目标不乘倍率。</system:String>
+    <system:String x:Key="TaskQueue.WorkshopRestock.LinkPurple.Tip" xml:space="preserve">按各金配方需求的最大值乘倍率，单独设置的紫材料目标优先。&#10;没有对应金配方时，按金材料的统一目标乘倍率。&#10;例如金材料目标为 10，选 2 倍时，这些紫材料各备 20 个。</system:String>
     <system:String x:Key="TaskQueue.WorkshopRestock.Low">低级材料优先</system:String>
     <system:String x:Key="TaskQueue.WorkshopRestock.MultiplierUnit">倍</system:String>
     <system:String x:Key="TaskQueue.WorkshopRestock.NavigationError">无法进入加工站</system:String>

@@ -2392,7 +2392,7 @@ DEBUG 目錄下儲存的圖片有數量限制，超出後會自動清理舊圖�
     <system:String x:Key="TaskQueue.WorkshopRestock.High">高級材料優先</system:String>
     <system:String x:Key="TaskQueue.WorkshopRestock.Invalid">請設定至少一個合成目標，並選擇可用幹員和產物等級。</system:String>
     <system:String x:Key="TaskQueue.WorkshopRestock.LinkPurple">依金色配方補紫色材料</system:String>
-    <system:String x:Key="TaskQueue.WorkshopRestock.LinkPurple.Tip" xml:space="preserve">金色材料目標為 10，每份用 2 個紫色材料，選 2 倍就備 40 個。&#10;多個配方取最大值，單獨設定的紫色材料目標不乘倍率。</system:String>
+    <system:String x:Key="TaskQueue.WorkshopRestock.LinkPurple.Tip" xml:space="preserve">依各金色配方需求的最大值乘倍率，單獨設定的紫色材料目標優先。&#10;沒有對應金色配方時，使用金色材料的統一目標乘倍率。&#10;例如金色材料目標為 10，選 2 倍時，這些紫色材料各備 20 個。</system:String>
     <system:String x:Key="TaskQueue.WorkshopRestock.Low">低級材料優先</system:String>
     <system:String x:Key="TaskQueue.WorkshopRestock.MultiplierUnit">倍</system:String>
     <system:String x:Key="TaskQueue.WorkshopRestock.NavigationError">無法進入加工站</system:String>

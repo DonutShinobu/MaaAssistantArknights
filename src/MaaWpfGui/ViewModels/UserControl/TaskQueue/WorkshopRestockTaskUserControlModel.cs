@@ -209,14 +209,21 @@ public class WorkshopRestockTaskUserControlModel : TaskSettingsViewModel
     private static Dictionary<string, Level> ResolveLevels(WorkshopRestockTask task)
     {
         var levels = new Dictionary<string, Level>();
-        var linked = new Dictionary<string, int>();
+        var linked = new Dictionary<string, long>();
+        int goldTarget = task.Tiers.GetValueOrDefault(4)?.Target ?? 0;
         foreach (var (id, item) in Materials().OrderByDescending(p => p.Value.Rarity))
         {
             var group = task.Tiers.GetValueOrDefault(item.Rarity) ?? new Level(0, 0);
             var edit = task.Levels.GetValueOrDefault(id);
 
-            // 联动时整级目标只保留供取消联动后使用。未被金配方引用的紫材料可单独设置。
-            int defaultTarget = task.LinkPurple && item.Rarity == 3 ? linked.GetValueOrDefault(id) : group.Target;
+            int defaultTarget = group.Target;
+            if (task.LinkPurple && item.Rarity == 3)
+            {
+                // 没有上位金配方时按金材料整级目标备一份，已有配方算出的零目标仍然生效。
+                long required = linked.GetValueOrDefault(id, goldTarget);
+                defaultTarget = (int)Math.Min(9999, required * task.PurpleMultiplier);
+            }
+
             int target = item.Formula is { Count: > 0 } ? edit?.Target ?? defaultTarget : 0;
             levels[id] = new(target, edit?.Reserve ?? group.Reserve);
             if (!task.LinkPurple || item.Rarity != 4 || item.Formula == null)
@@ -228,8 +235,7 @@ public class WorkshopRestockTaskUserControlModel : TaskSettingsViewModel
             {
                 if (ItemListHelper.ArkItems.GetValueOrDefault(input)?.Rarity == 3)
                 {
-                    long required = (long)quantity * target * task.PurpleMultiplier;
-                    linked[input] = Math.Max(linked.GetValueOrDefault(input), (int)Math.Min(9999, required));
+                    linked[input] = Math.Max(linked.GetValueOrDefault(input), (long)quantity * target);
                 }
             }
         }
