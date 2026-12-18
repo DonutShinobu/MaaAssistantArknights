@@ -2378,12 +2378,14 @@ DEBUG 目录下保存的图片有数量限制，超出后会自动清理旧图�
     <system:String x:Key="TaskQueue.WorkshopRestock.Blocked">请检查原料、最低水位和干员可合成的等级</system:String>
     <system:String x:Key="TaskQueue.WorkshopRestock.BlueTier">蓝</system:String>
     <system:String x:Key="TaskQueue.WorkshopRestock.Carbon">碳合碳素</system:String>
+    <system:String x:Key="TaskQueue.WorkshopRestock.CarbonItem">碳</system:String>
     <system:String x:Key="TaskQueue.WorkshopRestock.Craft">{1} 正在加工 {0} × 1</system:String>
-    <system:String x:Key="TaskQueue.WorkshopRestock.Deer">优先使用九色鹿攒因果</system:String>
+    <system:String x:Key="TaskQueue.WorkshopRestock.Deer">九色鹿垫刀</system:String>
+    <system:String x:Key="TaskQueue.WorkshopRestock.Deer.Tip" xml:space="preserve">优先用九色鹿加工所选材料攒因果。&#10;白绿材料会保留最低水位。&#10;因果达到 36 后，只合成有缺口的紫材料。</system:String>
     <system:String x:Key="TaskQueue.WorkshopRestock.DeerLog">九色鹿　因果 {3}/40　心情 {4}/24</system:String>
-    <system:String x:Key="TaskQueue.WorkshopRestock.DeerTip">白绿垫刀遵守最低水位。因果达到 36 后只做有缺口的蓝合紫，没有缺口就保留因果。</system:String>
     <system:String x:Key="TaskQueue.WorkshopRestock.Done">已加工 {0} × 1，{1} 剩余 {4} 心情</system:String>
-    <system:String x:Key="TaskQueue.WorkshopRestock.DryRun">仅识别并预览，不消耗材料</system:String>
+    <system:String x:Key="TaskQueue.WorkshopRestock.DryRun">仅预览</system:String>
+    <system:String x:Key="TaskQueue.WorkshopRestock.DryRun.Tip" xml:space="preserve">只查看库存和补库计划，不消耗材料。&#10;取消勾选后才会实际合成。</system:String>
     <system:String x:Key="TaskQueue.WorkshopRestock.Gap">绝对缺口最大优先</system:String>
     <system:String x:Key="TaskQueue.WorkshopRestock.GoldTier">金</system:String>
     <system:String x:Key="TaskQueue.WorkshopRestock.Green">绿合蓝</system:String>
@@ -2392,19 +2394,17 @@ DEBUG 目录下保存的图片有数量限制，超出后会自动清理旧图�
     <system:String x:Key="TaskQueue.WorkshopRestock.High">金 → 紫 → 蓝 → 绿</system:String>
     <system:String x:Key="TaskQueue.WorkshopRestock.Invalid">请设置至少一个合成目标，并选择可用干员和产物等级。</system:String>
     <system:String x:Key="TaskQueue.WorkshopRestock.Limit">单轮最多加工</system:String>
-    <system:String x:Key="TaskQueue.WorkshopRestock.LinkPurple">按金材料配方设置紫材料目标</system:String>
+    <system:String x:Key="TaskQueue.WorkshopRestock.LinkPurple">按金配方补紫材料</system:String>
+    <system:String x:Key="TaskQueue.WorkshopRestock.LinkPurple.Tip" xml:space="preserve">金材料目标为 10，每份用 2 个紫材料，就备 20 个。&#10;多个配方取最大值，单独设置的目标优先。</system:String>
     <system:String x:Key="TaskQueue.WorkshopRestock.Lmd">龙门币保留量</system:String>
     <system:String x:Key="TaskQueue.WorkshopRestock.Low">绿 → 蓝 → 紫 → 金</system:String>
     <system:String x:Key="TaskQueue.WorkshopRestock.NavigationError">无法进入加工站</system:String>
     <system:String x:Key="TaskQueue.WorkshopRestock.Order">合成顺序</system:String>
-    <system:String x:Key="TaskQueue.WorkshopRestock.OtherPurple">其他紫材料的目标</system:String>
-    <system:String x:Key="TaskQueue.WorkshopRestock.OverrideTip">展开等级可单独调整。库存低于目标就补，目标为 0 时仅按配方需要加工。最低水位限制原料消耗，垫刀也遵守这个下限。</system:String>
     <system:String x:Key="TaskQueue.WorkshopRestock.Plan">补库计划首项为 {0}</system:String>
-    <system:String x:Key="TaskQueue.WorkshopRestock.PresetTip">同一紫材料取各金配方需求的最大值。展开等级可单独调整。</system:String>
     <system:String x:Key="TaskQueue.WorkshopRestock.Preview">{0}　{2} → {5}</system:String>
     <system:String x:Key="TaskQueue.WorkshopRestock.PurpleTier">紫</system:String>
-    <system:String x:Key="TaskQueue.WorkshopRestock.Queue">干员优先队列</system:String>
-    <system:String x:Key="TaskQueue.WorkshopRestock.QueueTip">拖动干员调整顺序，勾选可合成的产物等级。仅支持国服。</system:String>
+    <system:String x:Key="TaskQueue.WorkshopRestock.Queue">干员队列</system:String>
+    <system:String x:Key="TaskQueue.WorkshopRestock.Queue.Tip" xml:space="preserve">拖动干员调整优先级，越靠上越优先。&#10;勾选该干员可以合成的材料等级。&#10;仅支持国服。</system:String>
     <system:String x:Key="TaskQueue.WorkshopRestock.Ratio">库存达成率最低优先</system:String>
     <system:String x:Key="TaskQueue.WorkshopRestock.RecipeError">未能确认 {0} 配方，已停止</system:String>
     <system:String x:Key="TaskQueue.WorkshopRestock.Reserve">最低水位</system:String>
@@ -2415,6 +2415,7 @@ DEBUG 目录下保存的图片有数量限制，超出后会自动清理旧图�
     <system:String x:Key="TaskQueue.WorkshopRestock.Stopped">本轮完成 {2} 份，仍有缺口</system:String>
     <system:String x:Key="TaskQueue.WorkshopRestock.Target">目标水位</system:String>
     <system:String x:Key="TaskQueue.WorkshopRestock.Tier">等级</system:String>
+    <system:String x:Key="TaskQueue.WorkshopRestock.Tier.Tip" xml:space="preserve">展开等级可单独调整。&#10;低于目标就补，填 0 则不主动补。&#10;最低水位是加工后要留的原料数量。</system:String>
     <system:String x:Key="TaskQueue.WorkshopRestock.Unavailable">队列中没有可用的干员</system:String>
     <system:String x:Key="TaskQueue.WorkshopRestock.Uncertain">加工结果未确认，请核对库存。未重复点击。</system:String>
     <system:String x:Key="TaskQueue.WorkshopRestock.White">白合绿</system:String>

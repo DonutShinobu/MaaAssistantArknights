@@ -197,7 +197,10 @@ public class WorkshopRestockTaskUserControlModel : TaskSettingsViewModel
         {
             var group = task.Tiers.GetValueOrDefault(item.Rarity) ?? new Level(0, 0);
             var edit = task.Levels.GetValueOrDefault(id);
-            int target = item.Formula is { Count: > 0 } ? edit?.Target ?? linked.GetValueOrDefault(id, group.Target) : 0;
+
+            // 联动时整级目标只保留供取消联动后使用。未被金配方引用的紫材料可单独设置。
+            int defaultTarget = task.LinkPurple && item.Rarity == 3 ? linked.GetValueOrDefault(id) : group.Target;
+            int target = item.Formula is { Count: > 0 } ? edit?.Target ?? defaultTarget : 0;
             levels[id] = new(target, edit?.Reserve ?? group.Reserve);
             if (!task.LinkPurple || item.Rarity != 4 || item.Formula == null)
             {
@@ -251,13 +254,11 @@ public class WorkshopRestockTaskUserControlModel : TaskSettingsViewModel
         var levels = ResolveLevels(task);
         foreach (var group in Groups)
         {
-            group.Load(task.Tiers.GetValueOrDefault(group.Tier) ?? new Level(0, 0), false);
+            group.Load(task.Tiers.GetValueOrDefault(group.Tier) ?? new Level(0, 0), false, group.Tier == 3 && task.LinkPurple);
             foreach (var row in group.Items)
             {
                 row.Load(levels[row.Id], task.Levels.ContainsKey(row.Id));
             }
-
-            group.ShowLinkedTargets(group.Tier == 3 && task.LinkPurple);
         }
     }
 
@@ -298,8 +299,6 @@ public class WorkshopRestockTaskUserControlModel : TaskSettingsViewModel
 
         public bool Linked { get; private set => SetAndNotify(ref field, value); }
 
-        public string Summary { get; private set => SetAndNotify(ref field, value); } = string.Empty;
-
         public IReadOnlyList<StockRow> Items { get; init; } = [];
 
         public bool Custom { get; private set => SetAndNotify(ref field, value); }
@@ -309,7 +308,7 @@ public class WorkshopRestockTaskUserControlModel : TaskSettingsViewModel
             get => _level.Target;
             set
             {
-                if (Craftable && value != Target)
+                if (Craftable && !Linked && value != Target)
                 {
                     owner.EditLevel(this, value, null);
                 }
@@ -328,25 +327,11 @@ public class WorkshopRestockTaskUserControlModel : TaskSettingsViewModel
             }
         }
 
-        internal void ShowLinkedTargets(bool enabled)
-        {
-            Linked = enabled;
-            if (enabled)
-            {
-                var values = Items.Select(row => row.Target).Where(target => target > 0).Distinct().Order().ToList();
-                Summary = values.Count switch {
-                    0 => "0",
-                    1 => values[0].ToString(),
-                    2 => $"{values[0]} / {values[1]}",
-                    _ => $"{values[0]}–{values[^1]}",
-                };
-            }
-        }
-
         internal void RefreshName() => NotifyOfPropertyChange(nameof(Name));
 
-        internal void Load(Level level, bool custom)
+        internal void Load(Level level, bool custom, bool linked = false)
         {
+            Linked = linked;
             Custom = custom;
             if (_level != level)
             {

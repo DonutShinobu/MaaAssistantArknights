@@ -31,18 +31,12 @@
                     Height="28"
                     Margin="2,0"
                     Padding="2,0"
+                    IsEnabled="{c:Binding !Linked}"
                     Maximum="{Binding MaxTarget}"
                     Minimum="0"
                     ToolTip="{DynamicResource TaskQueue.WorkshopRestock.Target}"
-                    Visibility="{c:Binding 'Craftable and !Linked'}"
+                    Visibility="{c:Binding Craftable}"
                     Value="{Binding Target, UpdateSourceTrigger=PropertyChanged}" />
-                <TextBlock
-                    HorizontalAlignment="Center"
-                    VerticalAlignment="Center"
-                    Text="{Binding Summary}"
-                    TextTrimming="CharacterEllipsis"
-                    ToolTip="{DynamicResource TaskQueue.WorkshopRestock.PresetTip}"
-                    Visibility="{c:Binding Linked}" />
                 <hc:NumericUpDown
                     Grid.Column="1"
                     Height="28"
@@ -55,17 +49,16 @@
             </Grid>
         </DataTemplate>
     </UserControl.Resources>
-    <StackPanel Margin="0,6,6,8">
-        <CheckBox Margin="0,3,0,7" IsChecked="{Binding Settings.DryRun}">
-            <TextBlock Text="{DynamicResource TaskQueue.WorkshopRestock.DryRun}" TextWrapping="Wrap" />
-        </CheckBox>
+    <StackPanel Margin="0,1,0,2">
         <StackPanel Visibility="{c:Binding '!EnableAdvancedSettings', Source={x:Static ui_vms:TaskQueueViewModel.TaskSettingVisibilities}}">
-            <Grid Margin="0,3,0,3" ToolTip="{DynamicResource TaskQueue.WorkshopRestock.OverrideTip}">
-                <controls:TextBlock
+            <Grid Margin="0,1,0,2">
+                <StackPanel
                     Margin="8,0,0,0"
                     HorizontalAlignment="Left"
-                    VerticalAlignment="Center"
-                    Text="{DynamicResource TaskQueue.WorkshopRestock.Tier}" />
+                    Orientation="Horizontal">
+                    <controls:TextBlock VerticalAlignment="Center" Text="{DynamicResource TaskQueue.WorkshopRestock.Tier}" />
+                    <controls:TooltipBlock TooltipText="{DynamicResource TaskQueue.WorkshopRestock.Tier.Tip}" />
+                </StackPanel>
                 <UniformGrid
                     Width="124"
                     HorizontalAlignment="Right"
@@ -77,7 +70,7 @@
             <ItemsControl ItemsSource="{Binding Groups}">
                 <ItemsControl.ItemTemplate>
                     <DataTemplate>
-                        <Grid Margin="0,2">
+                        <Grid Margin="0,1">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*" />
                                 <ColumnDefinition Width="124" />
@@ -86,14 +79,11 @@
                                 <RowDefinition Height="Auto" />
                                 <RowDefinition Height="Auto" />
                             </Grid.RowDefinitions>
-                            <Expander
-                                x:Name="TierExpander"
-                                Padding="0"
-                                ToolTip="{DynamicResource TaskQueue.WorkshopRestock.OverrideTip}">
+                            <Expander x:Name="TierExpander" Padding="0">
                                 <Expander.Header>
                                     <TextBlock
-                                        Height="28"
-                                        Padding="0,5,0,0"
+                                        Height="26"
+                                        Padding="0,4,0,0"
                                         VerticalAlignment="Center"
                                         Text="{Binding Name}" />
                                 </Expander.Header>
@@ -104,20 +94,6 @@
                                 Margin="0,3,0,4"
                                 Visibility="{c:Binding IsExpanded,
                                                        ElementName=TierExpander}">
-                                <DockPanel Margin="2,3" Visibility="{c:Binding Linked}">
-                                    <hc:NumericUpDown
-                                        Width="58"
-                                        Height="28"
-                                        Padding="2,0"
-                                        DockPanel.Dock="Right"
-                                        Maximum="9999"
-                                        Minimum="0"
-                                        Value="{Binding Target, UpdateSourceTrigger=PropertyChanged}" />
-                                    <TextBlock
-                                        VerticalAlignment="Center"
-                                        Text="{DynamicResource TaskQueue.WorkshopRestock.OtherPurple}"
-                                        TextWrapping="Wrap" />
-                                </DockPanel>
                                 <ItemsControl ItemsSource="{Binding Items}">
                                     <ItemsControl.ItemTemplate>
                                         <DataTemplate>
@@ -170,22 +146,12 @@
                     </DataTemplate>
                 </ItemsControl.ItemTemplate>
             </ItemsControl>
-            <CheckBox
-                Margin="0,6,0,3"
-                IsChecked="{Binding LinkPurple}"
-                ToolTip="{DynamicResource TaskQueue.WorkshopRestock.PresetTip}">
-                <TextBlock Text="{DynamicResource TaskQueue.WorkshopRestock.LinkPurple}" TextWrapping="Wrap" />
-            </CheckBox>
-            <controls:TextBlock
-                Margin="0,1,0,5"
-                Foreground="{DynamicResource SecondaryTextBrush}"
-                Text="{DynamicResource TaskQueue.WorkshopRestock.PresetTip}"
-                TextWrapping="Wrap"
-                Visibility="{c:Binding LinkPurple}" />
-            <controls:TextBlock
-                Margin="0,7,0,4"
-                HorizontalAlignment="Left"
-                Text="{DynamicResource TaskQueue.WorkshopRestock.Queue}" />
+            <StackPanel Margin="0,5,0,6" Orientation="Horizontal">
+                <CheckBox MaxWidth="195" IsChecked="{Binding LinkPurple}">
+                    <TextBlock Text="{DynamicResource TaskQueue.WorkshopRestock.LinkPurple}" TextWrapping="Wrap" />
+                </CheckBox>
+                <controls:TooltipBlock TooltipText="{DynamicResource TaskQueue.WorkshopRestock.LinkPurple.Tip}" />
+            </StackPanel>
             <Grid>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*" />
@@ -223,87 +189,127 @@
                     Command="{s:Action AddOperator}"
                     Content="{DynamicResource Common.Add}" />
             </Grid>
+            <Grid Margin="8,5,1,2">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="92" />
+                    <ColumnDefinition Width="22" />
+                </Grid.ColumnDefinitions>
+                <StackPanel Orientation="Horizontal">
+                    <controls:TextBlock Text="{DynamicResource TaskQueue.WorkshopRestock.Queue}" />
+                    <controls:TooltipBlock TooltipText="{DynamicResource TaskQueue.WorkshopRestock.Queue.Tip}" />
+                </StackPanel>
+                <UniformGrid Grid.Column="1" Columns="4">
+                    <controls:TextBlock HorizontalAlignment="Center" Text="{DynamicResource TaskQueue.WorkshopRestock.GoldTier}" />
+                    <controls:TextBlock HorizontalAlignment="Center" Text="{DynamicResource TaskQueue.WorkshopRestock.PurpleTier}" />
+                    <controls:TextBlock HorizontalAlignment="Center" Text="{DynamicResource TaskQueue.WorkshopRestock.BlueTier}" />
+                    <controls:TextBlock HorizontalAlignment="Center" Text="{DynamicResource TaskQueue.WorkshopRestock.GreenTier}" />
+                </UniformGrid>
+            </Grid>
             <ListBox
-                Margin="0,5,0,2"
+                Margin="0,0,0,2"
                 Padding="0"
                 HorizontalContentAlignment="Stretch"
                 dd:DragDrop.DragDropContext="{Binding RelativeSource={RelativeSource Self}}"
                 dd:DragDrop.IsDragSource="True"
                 dd:DragDrop.IsDropTarget="True"
                 hc:ScrollViewer.IsInertiaEnabled="True"
-                BorderThickness="0"
                 ItemsSource="{Binding Queue}"
                 PreviewMouseWheel="{s:Action RouteMouseWheelToParentExceptScrollable,
                                              Target={x:Type helper:MouseWheelHelper}}"
-                ToolTip="{DynamicResource TaskQueue.WorkshopRestock.QueueTip}">
-                <ListBox.ItemContainerStyle>
-                    <Style BasedOn="{StaticResource NoSelectedHighlightListBoxItemStyle}" TargetType="ListBoxItem">
-                        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
-                        <Setter Property="Padding" Value="0" />
-                        <Setter Property="Margin" Value="1,2" />
-                    </Style>
-                </ListBox.ItemContainerStyle>
+                Style="{DynamicResource NoSelectedHighlightListBoxStyle}">
                 <ListBox.ItemTemplate>
                     <DataTemplate>
-                        <StackPanel>
-                            <DockPanel Background="Transparent">
-                                <Button
-                                    hc:IconElement.Geometry="{StaticResource DeleteTaskGeometry}"
-                                    Command="{s:Action RemoveOperator,
-                                                       Target={x:Static taskQueue_vms:WorkshopRestockTaskUserControlModel.Instance}}"
-                                    CommandParameter="{Binding}"
-                                    DockPanel.Dock="Right"
-                                    Style="{StaticResource TaskActionButtonStyle}"
-                                    ToolTip="{DynamicResource Common.Delete}" />
+                        <Grid Height="24" Background="Transparent">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="92" />
+                                <ColumnDefinition Width="22" />
+                            </Grid.ColumnDefinitions>
+                            <DockPanel
+                                Background="Transparent"
+                                Cursor="SizeNS"
+                                ToolTip="{Binding DisplayName}">
                                 <Image
-                                    Width="22"
-                                    Height="22"
-                                    Margin="0,0,5,0"
+                                    Width="21"
+                                    Height="21"
+                                    Margin="0,0,4,0"
                                     Source="{Binding Name, Converter={StaticResource OperAvatarConverter}}" />
-                                <TextBlock VerticalAlignment="Center" Text="{Binding DisplayName}" />
+                                <TextBlock
+                                    VerticalAlignment="Center"
+                                    Text="{Binding DisplayName}"
+                                    TextTrimming="CharacterEllipsis" />
                             </DockPanel>
-                            <UniformGrid Margin="0,4,0,3" Columns="4">
-                                <CheckBox Content="{DynamicResource TaskQueue.WorkshopRestock.GoldTier}" IsChecked="{Binding Gold}" />
-                                <CheckBox Content="{DynamicResource TaskQueue.WorkshopRestock.PurpleTier}" IsChecked="{Binding Purple}" />
-                                <CheckBox Content="{DynamicResource TaskQueue.WorkshopRestock.BlueTier}" IsChecked="{Binding Blue}" />
-                                <CheckBox Content="{DynamicResource TaskQueue.WorkshopRestock.GreenTier}" IsChecked="{Binding Green}" />
+                            <UniformGrid Grid.Column="1" Columns="4">
+                                <CheckBox
+                                    HorizontalAlignment="Center"
+                                    VerticalAlignment="Center"
+                                    AutomationProperties.Name="{DynamicResource TaskQueue.WorkshopRestock.GoldTier}"
+                                    IsChecked="{Binding Gold}"
+                                    ToolTip="{DynamicResource TaskQueue.WorkshopRestock.GoldTier}" />
+                                <CheckBox
+                                    HorizontalAlignment="Center"
+                                    VerticalAlignment="Center"
+                                    AutomationProperties.Name="{DynamicResource TaskQueue.WorkshopRestock.PurpleTier}"
+                                    IsChecked="{Binding Purple}"
+                                    ToolTip="{DynamicResource TaskQueue.WorkshopRestock.PurpleTier}" />
+                                <CheckBox
+                                    HorizontalAlignment="Center"
+                                    VerticalAlignment="Center"
+                                    AutomationProperties.Name="{DynamicResource TaskQueue.WorkshopRestock.BlueTier}"
+                                    IsChecked="{Binding Blue}"
+                                    ToolTip="{DynamicResource TaskQueue.WorkshopRestock.BlueTier}" />
+                                <CheckBox
+                                    HorizontalAlignment="Center"
+                                    VerticalAlignment="Center"
+                                    AutomationProperties.Name="{DynamicResource TaskQueue.WorkshopRestock.GreenTier}"
+                                    IsChecked="{Binding Green}"
+                                    ToolTip="{DynamicResource TaskQueue.WorkshopRestock.GreenTier}" />
                             </UniformGrid>
-                        </StackPanel>
+                            <Button
+                                Grid.Column="2"
+                                hc:IconElement.Geometry="{StaticResource DeleteTaskGeometry}"
+                                Command="{s:Action RemoveOperator,
+                                                   Target={x:Static taskQueue_vms:WorkshopRestockTaskUserControlModel.Instance}}"
+                                CommandParameter="{Binding}"
+                                Style="{StaticResource TaskActionButtonStyle}"
+                                ToolTip="{DynamicResource Common.Delete}" />
+                        </Grid>
                     </DataTemplate>
                 </ListBox.ItemTemplate>
             </ListBox>
-            <controls:TextBlock
-                Margin="0,0,0,6"
-                Foreground="{DynamicResource SecondaryTextBrush}"
-                Text="{DynamicResource TaskQueue.WorkshopRestock.QueueTip}"
-                TextWrapping="Wrap" />
-            <CheckBox
-                Margin="0,3,0,3"
-                Content="{DynamicResource TaskQueue.WorkshopRestock.Deer}"
-                IsChecked="{Binding Settings.Deer}" />
-            <StackPanel Visibility="{c:Binding Settings.Deer}">
-                <WrapPanel>
+            <WrapPanel Margin="0,3,0,0">
+                <StackPanel Margin="0,0,6,0" Orientation="Horizontal">
+                    <CheckBox MaxWidth="190" IsChecked="{Binding Settings.Deer}">
+                        <TextBlock Text="{DynamicResource TaskQueue.WorkshopRestock.Deer}" TextWrapping="Wrap" />
+                    </CheckBox>
+                    <controls:TooltipBlock TooltipText="{DynamicResource TaskQueue.WorkshopRestock.Deer.Tip}" />
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" Visibility="{c:Binding Settings.Deer}">
                     <CheckBox
-                        Margin="0,3,6,3"
-                        Content="{DynamicResource TaskQueue.WorkshopRestock.White}"
-                        IsChecked="{Binding Settings.White}" />
+                        Margin="0,0,5,0"
+                        Content="{DynamicResource TaskQueue.WorkshopRestock.WhiteTier}"
+                        IsChecked="{Binding Settings.White}"
+                        ToolTip="{DynamicResource TaskQueue.WorkshopRestock.White}" />
                     <CheckBox
-                        Margin="0,3,6,3"
-                        Content="{DynamicResource TaskQueue.WorkshopRestock.Green}"
-                        IsChecked="{Binding Settings.Green}" />
+                        Margin="0,0,5,0"
+                        Content="{DynamicResource TaskQueue.WorkshopRestock.GreenTier}"
+                        IsChecked="{Binding Settings.Green}"
+                        ToolTip="{DynamicResource TaskQueue.WorkshopRestock.Green}" />
                     <CheckBox
-                        Margin="0,3,6,3"
-                        Content="{DynamicResource TaskQueue.WorkshopRestock.Carbon}"
-                        IsChecked="{Binding Settings.Carbon}" />
-                </WrapPanel>
-                <controls:TextBlock
-                    Margin="0,4,0,4"
-                    Foreground="{DynamicResource SecondaryTextBrush}"
-                    Text="{DynamicResource TaskQueue.WorkshopRestock.DeerTip}"
-                    TextWrapping="Wrap" />
-            </StackPanel>
+                        Content="{DynamicResource TaskQueue.WorkshopRestock.CarbonItem}"
+                        IsChecked="{Binding Settings.Carbon}"
+                        ToolTip="{DynamicResource TaskQueue.WorkshopRestock.Carbon}" />
+                </StackPanel>
+            </WrapPanel>
         </StackPanel>
         <StackPanel Visibility="{c:Binding EnableAdvancedSettings, Source={x:Static ui_vms:TaskQueueViewModel.TaskSettingVisibilities}}">
+            <StackPanel Margin="0,6" Orientation="Horizontal">
+                <CheckBox MaxWidth="195" IsChecked="{Binding Settings.DryRun}">
+                    <TextBlock Text="{DynamicResource TaskQueue.WorkshopRestock.DryRun}" TextWrapping="Wrap" />
+                </CheckBox>
+                <controls:TooltipBlock TooltipText="{DynamicResource TaskQueue.WorkshopRestock.DryRun.Tip}" />
+            </StackPanel>
             <hc:ComboBox
                 Margin="0,4,0,6"
                 hc:InfoElement.Title="{DynamicResource TaskQueue.WorkshopRestock.Order}"
@@ -326,10 +332,6 @@
                 Maximum="300"
                 Minimum="1"
                 Value="{Binding Settings.Limit, UpdateSourceTrigger=PropertyChanged}" />
-            <controls:TextBlock
-                Margin="0,8,0,0"
-                Text="{DynamicResource TaskQueue.WorkshopRestock.OverrideTip}"
-                TextWrapping="Wrap" />
         </StackPanel>
     </StackPanel>
 </UserControl>

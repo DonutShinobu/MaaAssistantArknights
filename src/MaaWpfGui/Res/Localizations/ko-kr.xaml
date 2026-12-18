@@ -2379,12 +2379,14 @@ MAA는 비설치형 응용 프로그램으로, 삭제 시 레지스트리 항목
     <system:String x:Key="TaskQueue.WorkshopRestock.Blocked">재료, 최소량 및 가공 가능 등급을 확인하세요</system:String>
     <system:String x:Key="TaskQueue.WorkshopRestock.BlueTier">파랑</system:String>
     <system:String x:Key="TaskQueue.WorkshopRestock.Carbon">카본 → 카본 번들</system:String>
+    <system:String x:Key="TaskQueue.WorkshopRestock.CarbonItem">카본</system:String>
     <system:String x:Key="TaskQueue.WorkshopRestock.Craft">{1} · {0} × 1 가공 중</system:String>
     <system:String x:Key="TaskQueue.WorkshopRestock.Deer">구색록 우선</system:String>
+    <system:String x:Key="TaskQueue.WorkshopRestock.Deer.Tip" xml:space="preserve">선택한 재료로 인과를 쌓고 흰색 및 초록색 재료의 최소량을 남깁니다.&#10;인과가 36 이상이면 부족한 보라색 재료만 가공합니다.</system:String>
     <system:String x:Key="TaskQueue.WorkshopRestock.DeerLog">구색록　인과 {3}/40　컨디션 {4}/24</system:String>
-    <system:String x:Key="TaskQueue.WorkshopRestock.DeerTip">흰색과 초록색 재료의 최소량을 유지합니다. 인과가 36 이상이면 부족한 보라색 재료만 가공하고 부족하지 않으면 인과를 보존합니다.</system:String>
     <system:String x:Key="TaskQueue.WorkshopRestock.Done">{0} × 1 완료 · {1} 컨디션 {4}</system:String>
-    <system:String x:Key="TaskQueue.WorkshopRestock.DryRun">미리 보기만 (재료 소모 없음)</system:String>
+    <system:String x:Key="TaskQueue.WorkshopRestock.DryRun">미리 보기만</system:String>
+    <system:String x:Key="TaskQueue.WorkshopRestock.DryRun.Tip" xml:space="preserve">재료를 소모하지 않고 재고와 보충 계획만 확인합니다.&#10;체크를 해제하면 실제로 가공합니다.</system:String>
     <system:String x:Key="TaskQueue.WorkshopRestock.Gap">부족 수량 많은 순</system:String>
     <system:String x:Key="TaskQueue.WorkshopRestock.GoldTier">금</system:String>
     <system:String x:Key="TaskQueue.WorkshopRestock.Green">2 → 3</system:String>
@@ -2393,19 +2395,17 @@ MAA는 비설치형 응용 프로그램으로, 삭제 시 레지스트리 항목
     <system:String x:Key="TaskQueue.WorkshopRestock.High">금 → 보라 → 파랑 → 초록</system:String>
     <system:String x:Key="TaskQueue.WorkshopRestock.Invalid">목표와 오퍼레이터 및 가공할 등급을 설정하세요.</system:String>
     <system:String x:Key="TaskQueue.WorkshopRestock.Limit">실행당 가공 상한</system:String>
-    <system:String x:Key="TaskQueue.WorkshopRestock.LinkPurple">T5 조합법에 따라 T4 목표 설정</system:String>
+    <system:String x:Key="TaskQueue.WorkshopRestock.LinkPurple">금색 재료에 맞춰 보라색 보충</system:String>
+    <system:String x:Key="TaskQueue.WorkshopRestock.LinkPurple.Tip" xml:space="preserve">금색 재료 목표가 10개이고 한 개당 보라색 재료가 2개 필요하면 20개를 준비합니다.&#10;여러 조합법 중 최댓값을 쓰며 개별 설정을 우선합니다.</system:String>
     <system:String x:Key="TaskQueue.WorkshopRestock.Lmd">용문폐 보유량</system:String>
     <system:String x:Key="TaskQueue.WorkshopRestock.Low">초록 → 파랑 → 보라 → 금</system:String>
     <system:String x:Key="TaskQueue.WorkshopRestock.NavigationError">가공소 진입 실패</system:String>
     <system:String x:Key="TaskQueue.WorkshopRestock.Order">가공 순서</system:String>
-    <system:String x:Key="TaskQueue.WorkshopRestock.OtherPurple">다른 보라색 재료의 목표</system:String>
-    <system:String x:Key="TaskQueue.WorkshopRestock.OverrideTip">등급을 펼쳐 개별 설정하세요. 목표보다 적으면 보충하고 0이면 중간 재료로만 가공합니다. 인과를 쌓을 때도 최소량을 남깁니다.</system:String>
     <system:String x:Key="TaskQueue.WorkshopRestock.Plan">첫 가공 예정 · {0}</system:String>
-    <system:String x:Key="TaskQueue.WorkshopRestock.PresetTip">금색 재료별 요구량 중 최댓값을 적용합니다. 등급을 펼쳐 개별 설정하세요.</system:String>
     <system:String x:Key="TaskQueue.WorkshopRestock.Preview">{0}　{2} → {5}</system:String>
     <system:String x:Key="TaskQueue.WorkshopRestock.PurpleTier">보라</system:String>
-    <system:String x:Key="TaskQueue.WorkshopRestock.Queue">오퍼레이터 우선순위</system:String>
-    <system:String x:Key="TaskQueue.WorkshopRestock.QueueTip">드래그하여 순서를 바꾸고 가공할 결과물 등급을 선택하세요. 중국 서버 전용입니다.</system:String>
+    <system:String x:Key="TaskQueue.WorkshopRestock.Queue">우선순위</system:String>
+    <system:String x:Key="TaskQueue.WorkshopRestock.Queue.Tip" xml:space="preserve">드래그하여 순서를 바꾸세요.&#10;위쪽부터 우선하며 선택한 등급의 재료를 가공합니다.&#10;중국 서버 전용입니다.</system:String>
     <system:String x:Key="TaskQueue.WorkshopRestock.Ratio">달성률 낮은 순</system:String>
     <system:String x:Key="TaskQueue.WorkshopRestock.RecipeError">{0} 레시피 확인 실패로 중단</system:String>
     <system:String x:Key="TaskQueue.WorkshopRestock.Reserve">최소량</system:String>
@@ -2416,6 +2416,7 @@ MAA는 비설치형 응용 프로그램으로, 삭제 시 레지스트리 항목
     <system:String x:Key="TaskQueue.WorkshopRestock.Stopped">{2}개 가공 완료. 일부 목표 미달.</system:String>
     <system:String x:Key="TaskQueue.WorkshopRestock.Target">목표량</system:String>
     <system:String x:Key="TaskQueue.WorkshopRestock.Tier">등급</system:String>
+    <system:String x:Key="TaskQueue.WorkshopRestock.Tier.Tip" xml:space="preserve">등급을 펼치면 개별 설정할 수 있습니다.&#10;목표보다 적으면 보충하며 0이면 자동 보충하지 않습니다.&#10;최소량은 가공 후 남겨 둘 재료 수입니다.</system:String>
     <system:String x:Key="TaskQueue.WorkshopRestock.Unavailable">사용 가능한 후보 없음</system:String>
     <system:String x:Key="TaskQueue.WorkshopRestock.Uncertain">가공 결과 미확인. 재시도 없이 중단.</system:String>
     <system:String x:Key="TaskQueue.WorkshopRestock.White">1 → 2</system:String>
