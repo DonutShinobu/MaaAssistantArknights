@@ -149,13 +149,13 @@ public static class GitHubUpdateHelper
     // Program updates and repairs share one source. The resource updater uses RequestAsync independently.
     internal static async Task<(JObject? Release, JObject? Asset, CheckUpdateRetT Ret)> GetWorkshopReleaseAsync(UpdateCredentialRequest? request)
     {
-        var url = $"{MaaUrls.GitHubApi}/repos/{MaaUrls.WorkshopRepository}/releases/latest";
         try
         {
             JObject? release;
             if (request is { } check)
             {
-                var (data, ret) = await RequestAsync(url, check, cacheManifest: true).ConfigureAwait(false);
+                var api = $"{MaaUrls.GitHubApi}/repos/{MaaUrls.WorkshopRepository}/releases/latest";
+                var (data, ret) = await RequestAsync(api, check, cacheManifest: true).ConfigureAwait(false);
                 if (ret != CheckUpdateRetT.OK)
                 {
                     return (null, null, ret);
@@ -165,7 +165,9 @@ public static class GitHubUpdateHelper
             }
             else
             {
-                using var response = await Instances.HttpService.GetAsync(new Uri(url)).ConfigureAwait(false);
+                // GitHub's anonymous REST quota is shared by all users on the same public IP.
+                var manifest = new Uri($"{MaaUrls.WorkshopReleases}/latest/download/workshop.json");
+                using var response = await Instances.HttpService.GetAsync(manifest).ConfigureAwait(false);
                 if (!response.IsSuccessStatusCode)
                 {
                     return (null, null, CheckUpdateRetT.NetworkError);
