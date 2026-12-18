@@ -1,0 +1,156 @@
+name: Workshop release
+
+on:
+  schedule:
+    - cron: "17,47 * * * *"
+  workflow_dispatch:
+    inputs:
+      rebuild:
+        description: Publish another revision of the same upstream version
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: workshop-release
+  cancel-in-progress: false
+
+env:
+  UPSTREAM: MaaAssistantArknights/MaaAssistantArknights
+  WORKSHOP_BRANCH: feat/workshop-restock
+
+jobs:
+  check:
+    if: github.repository == 'DonutShinobu/MaaAssistantArknights' && github.ref == 'refs/heads/dev-v2'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      tag: ${{ steps.version.outputs.tag }}
+      upstream: ${{ steps.version.outputs.upstream }}
+      revision: ${{ steps.version.outputs.revision }}
+      base: ${{ steps.version.outputs.base }}
+    steps:
+      - name: Compare stable releases without checking out the repository
+        id: version
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REBUILD: ${{ inputs.rebuild }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          latest=$(gh api "repos/$UPSTREAM/releases/latest" --jq 'select(.draft == false and .prerelease == false) | .tag_name')
+          [[ "$latest" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::Unexpected upstream release"; exit 1; }
+          releases=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100")
+          current=$(jq -r '.[] | select(.draft == false and .prerelease == false) | .tag_name' <<< "$releases" |
+            grep -Ex 'v[0-9]+\.[0-9]+\.[0-9]+-workshop\.[1-9][0-9]*' | sort -V | tail -1 || true)
+          echo "Upstream $latest, installed on fork ${current:-none}" | tee -a "$GITHUB_STEP_SUMMARY"
+          number=1
+          if [[ -n "$current" ]]; then
+            previous=${current%-workshop.*}
+            if [[ "$previous" == "$latest" ]]; then
+              [[ "$REBUILD" == true ]] || exit 0
+              number=$((${current##*.} + 1))
+            elif [[ "$(printf '%s\n' "$previous" "$latest" | sort -V | tail -1)" != "$latest" ]]; then
+              echo "::warning::Upstream is older, skipping downgrade"
+              exit 0
+            fi
+          fi
+          tag="$latest-workshop.$number"
+          if jq -e --arg tag "$tag" 'any(.[]; .tag_name == $tag)' <<< "$releases" >/dev/null; then
+            echo "::error::Release $tag already exists as a draft or prerelease"
+            exit 1
+          fi
+          revision=$(gh api "repos/$UPSTREAM/commits/$latest" --jq .sha)
+          base=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/$WORKSHOP_BRANCH" --jq .object.sha)
+          [[ "$revision" =~ ^[0-9a-f]{40}$ && "$base" =~ ^[0-9a-f]{40}$ ]]
+          printf 'tag=%s\nupstream=%s\nrevision=%s\nbase=%s\n' "$tag" "$latest" "$revision" "$base" >> "$GITHUB_OUTPUT"
+
+  build:
+    needs: check
+    if: needs.check.outputs.tag != ''
+    name: Windows x64 (${{ needs.check.outputs.tag }})
+    runs-on: windows-2025-vs2026
+    timeout-minutes: 70
+    env:
+      TAG: ${{ needs.check.outputs.tag }}
+      STABLE: ${{ needs.check.outputs.upstream }}
+      REVISION: ${{ needs.check.outputs.revision }}
+      BASE: ${{ needs.check.outputs.base }}
+    outputs:
+      tree: ${{ steps.prepare.outputs.tree }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: .github/scripts
+          persist-credentials: false
+      - name: Merge stable without changing the fork
+        id: prepare
+        shell: bash
+        run: bash .github/scripts/workshop-source.sh build
+      - name: Initialize dependencies
+        working-directory: source
+        shell: bash
+        run: bash .github/scripts/sync-optional-submodules.sh --init --depth 1 src/MaaUtils 3rdparty/EmulatorExtras
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: "10.0.302"
+      - name: Test and package Windows x64
+        working-directory: source
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ github.token }}
+        shell: pwsh
+        run: ../.github/scripts/workshop-windows.ps1
+      - uses: actions/upload-artifact@v7
+        with:
+          name: workshop-x64
+          path: source/MAA-${{ env.TAG }}-win-x64.zip
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 2
+
+  publish:
+    needs: [check, build]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    env:
+      TAG: ${{ needs.check.outputs.tag }}
+      STABLE: ${{ needs.check.outputs.upstream }}
+      REVISION: ${{ needs.check.outputs.revision }}
+      BASE: ${{ needs.check.outputs.base }}
+      EXPECTED_TREE: ${{ needs.build.outputs.tree }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: .github/scripts
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          name: workshop-x64
+          path: packages
+      - name: Verify, fast-forward and publish the tested source
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          file="MAA-$TAG-win-x64.zip"
+          (cd packages && unzip -tq "$file" && sha256sum "$file" > "$file.sha256")
+          gh auth setup-git
+          bash .github/scripts/workshop-source.sh publish
+          sha=$(git -C source rev-parse HEAD)
+          cat > notes.txt <<EOF
+          Windows x64 · 合成补库定制版
+
+          基于 [MAA $STABLE](https://github.com/$UPSTREAM/releases/tag/$STABLE)。程序更新来自本仓库，游戏资源沿用 MAA 的更新设置。
+
+          首次使用请将完整包解压到新目录。迁移时请先退出 MAA，再复制自己的 config 文件夹。后续可在设置中检查更新。
+
+          [本版源码](https://github.com/$GITHUB_REPOSITORY/tree/$sha) · [构建记录](https://github.com/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID)
+          EOF
+          gh release create "$TAG" "packages/$file" "packages/$file.sha256" --repo "$GITHUB_REPOSITORY" \
+            --target "$sha" --title "$TAG" --latest --notes-file notes.txt
