@@ -138,6 +138,8 @@ public class TaskQueueViewModel : Screen
     /// </summary>
     public static DepotMaintainTaskUserControlModel DepotMaintainTask => DepotMaintainTaskUserControlModel.Instance;
 
+    public static WorkshopRestockTaskUserControlModel WorkshopRestockTask => WorkshopRestockTaskUserControlModel.Instance;
+
     /// <summary>
     /// Gets 更换主题任务Model
     /// </summary>
@@ -1792,6 +1794,7 @@ public class TaskQueueViewModel : Screen
             new TaskTypeItem(LocalizationHelper.GetString("TaskQueue.Task.Roguelike"), typeof(RoguelikeTask)),
             new TaskTypeItem(LocalizationHelper.GetString("TaskQueue.Task.UserDataUpdate"), typeof(UserDataUpdateTask)),
             new TaskTypeItem(LocalizationHelper.GetString("TaskQueue.Task.DepotMaintain"), typeof(DepotMaintainTask)),
+            new TaskTypeItem(LocalizationHelper.GetString("TaskQueue.Task.WorkshopRestock"), typeof(WorkshopRestockTask)),
             new TaskTypeItem(LocalizationHelper.GetString("TaskQueue.Task.SwitchTheme"), typeof(SwitchThemeTask), introducedVersion: "6.19.0-beta.2"),
             new TaskTypeItem(LocalizationHelper.GetString("TaskQueue.Task.Custom"), typeof(CustomTask), isDebugOnly: true),
         ]);
@@ -1811,6 +1814,7 @@ public class TaskQueueViewModel : Screen
                 nameof(RoguelikeTask) => LocalizationHelper.GetString("TaskQueue.Task.Roguelike"),
                 nameof(UserDataUpdateTask) => LocalizationHelper.GetString("TaskQueue.Task.UserDataUpdate"),
                 nameof(DepotMaintainTask) => LocalizationHelper.GetString("TaskQueue.Task.DepotMaintain"),
+                nameof(WorkshopRestockTask) => LocalizationHelper.GetString("TaskQueue.Task.WorkshopRestock"),
                 nameof(SwitchThemeTask) => LocalizationHelper.GetString("TaskQueue.Task.SwitchTheme"),
                 nameof(CustomTask) => LocalizationHelper.GetString("TaskQueue.Task.Custom"),
                 _ => item.Display,

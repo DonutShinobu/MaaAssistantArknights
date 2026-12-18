@@ -16,6 +16,10 @@ public:
     // 材料合成使用独立实例调用此入口，不读写常规基建排班配置和缓存。
     bool select_operator(const std::string& material_id, int material_rarity, bool& operator_changed);
 
+    // 补库仅操作加工站，不运行排班或收获任务。
+    bool open_workshop();
+    std::optional<std::string> select_restock_operator(const std::vector<std::string>& names, int min_mood);
+
 protected:
     virtual bool _run() override;
 
@@ -30,7 +34,10 @@ private:
     std::optional<MaterialSynthesisScanResult> scan_material_synthesis_page();
     std::optional<size_t>
         find_best_material_synthesis_operator(const std::string& material_id, int material_rarity) const;
-    bool locate_and_select_material_synthesis_operator(const infrast::Oper& target, bool& selection_changed);
+    bool locate_and_select_material_synthesis_operator(
+        const infrast::Oper& target,
+        bool& selection_changed,
+        double threshold = 1.0);
     bool review_material_synthesis_selection(const infrast::Oper& target);
     bool confirm_material_synthesis_selection();
     bool is_material_synthesis_operator_list() const;

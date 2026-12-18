@@ -70,6 +70,7 @@ public static class LocalizationKeyExtensions
         TaskType.StrongholdProtocol => "Toolbox.MiniGame.StrongholdProtocol",
         TaskType.UserDataUpdate => "TaskQueue.Task.UserDataUpdate",
         TaskType.DepotMaintain => "TaskQueue.Task.DepotMaintain",
+        TaskType.WorkshopRestock => "TaskQueue.Task.WorkshopRestock",
         TaskType.SwitchTheme => "TaskQueue.Task.SwitchTheme",
         TaskType.MiniGame => "Toolbox.MiniGame.Title",
         TaskType.Custom => "TaskQueue.Task.Custom",

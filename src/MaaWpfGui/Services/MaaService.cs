@@ -197,4 +197,7 @@ public enum AsstTaskType : byte
     /// 干员培养
     /// </summary>
     OperProgress,
+
+    /// <summary>合成补库</summary>
+    WorkshopRestock,
 }

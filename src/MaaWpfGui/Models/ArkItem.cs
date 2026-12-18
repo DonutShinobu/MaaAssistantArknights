@@ -32,6 +32,9 @@ public class ArkItem
     [JsonPropertyName("name")]
     public string Name { get; set; } = string.Empty;
 
+    [JsonPropertyName("rarity")]
+    public int Rarity { get; set; }
+
     [JsonPropertyName("sortId")]
     public int SortId { get; set; }
 

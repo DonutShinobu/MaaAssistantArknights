@@ -2372,6 +2372,7 @@ public class AsstProxy
         AsstTaskId taskId = details["taskid"]?.ToObject<AsstTaskId>() ?? 0;
         switch (taskChain)
         {
+            case "WorkshopRestock" when details["what"]?.ToString() == "DepotInfo":
             case "Depot":
                 Instances.ToolboxViewModel.DepotParse((JObject?)subTaskDetails, updateSyncTime: true, taskId);
                 break;
@@ -2992,6 +2993,23 @@ public class AsstProxy
             case "StageQueueMissionCompleted":
                 Instances.TaskQueueViewModel.AddLog(LocalizationHelper.GetString("Asst.Fight.StageQueue") + $" {subTaskDetails!["stage_code"]} - {subTaskDetails["stars"]} ★", UiLogColor.Info);
                 break;
+
+            case "WorkshopRestock":
+                {
+                    var state = subTaskDetails?["state"]?.ToString() ?? "Guard";
+                    var color = state is "Guard" or "Uncertain" or "ScanError" or "NavigationError" or "RecipeError" ? UiLogColor.Error : UiLogColor.Info;
+                    Instances.TaskQueueViewModel.AddLog(
+                        LocalizationHelper.GetStringFormat(
+                            "TaskQueue.WorkshopRestock." + state,
+                            subTaskDetails?["material"] ?? string.Empty,
+                            subTaskDetails?["operator"] ?? string.Empty,
+                            subTaskDetails?["count"] ?? 0,
+                            subTaskDetails?["karma"] ?? 0,
+                            subTaskDetails?["mood"] ?? 0,
+                            subTaskDetails?["target"] ?? 0),
+                        color);
+                    break;
+                }
 
             case var materialSynthesisWhat when materialSynthesisWhat.StartsWith("MaterialSynthesis", StringComparison.Ordinal):
                 ProcMaterialSynthesisMsg(what, subTaskDetails);
@@ -3834,6 +3852,9 @@ public class AsstProxy
 
         /// <summary>自定义任务s</summary>
         Custom,
+
+        /// <summary>合成补库</summary>
+        WorkshopRestock,
     }
 
     private readonly ObservableDictionary<AsstTaskId, (TaskType Type, TaskStatus Status)> _tasksStatus = [];

@@ -308,7 +308,8 @@ std::optional<size_t> asst::InfrastProcessingTask::find_best_material_synthesis_
 
 bool asst::InfrastProcessingTask::locate_and_select_material_synthesis_operator(
     const infrast::Oper& target,
-    bool& selection_changed)
+    bool& selection_changed,
+    double threshold)
 {
     const int face_hash_threshold = Task.get("InfrastOperFace")->special_params[0];
     std::vector<std::string> seen_face_hashes;
@@ -340,7 +341,7 @@ bool asst::InfrastProcessingTask::locate_and_select_material_synthesis_operator(
             if (!material_synthesis_avatar_matches(oper, target, face_hash_threshold)) {
                 continue;
             }
-            if (oper.mood_ratio < MaterialSynthesisMoodThreshold) {
+            if (oper.mood_ratio < threshold) {
                 return false;
             }
             Log.info("MaterialSynthesis | cached operator located", page);

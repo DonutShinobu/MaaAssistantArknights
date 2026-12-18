@@ -31,6 +31,19 @@ bool asst::ItemConfig::parse(const json::value& json)
             if (const auto formula_opt = item_json.find("formula");
                 formula_opt && !formula_opt->contains(ChipCatalystItemId.data())) {
                 non_chip_formula_item_ids.emplace(id);
+                if (formula_opt->is_object()) {
+                    std::map<std::string, int> inputs;
+                    for (const auto& [item, amount] : formula_opt->as_object()) {
+                        if (!amount.is_number() || amount.as_integer() <= 0 || amount.as_integer() > 10) {
+                            inputs.clear();
+                            break;
+                        }
+                        inputs.emplace(item, amount.as_integer());
+                    }
+                    if (!inputs.empty()) {
+                        m_formulas.emplace(id, std::move(inputs));
+                    }
+                }
             }
         }
     }
@@ -55,6 +68,7 @@ void asst::ItemConfig::clear()
 {
     m_item_name.clear();
     m_item_rarity.clear();
+    m_formulas.clear();
     m_all_item_id.clear();
     m_ordered_material_item_id.clear();
     m_ordered_non_chip_formula_item_id.clear();
