@@ -8,16 +8,8 @@ $vs = & $vswhere -latest -products '*' -requires Microsoft.VisualStudio.Componen
 cl.exe /std:c++20 /nologo /EHsc /W4 /WX /utf-8 /Isrc/MaaCore tools\WorkshopRestockTests\plan.cpp /Feworkshop-test.exe
 .\workshop-test.exe
 
-python tools/maadeps-download.py x64-windows
-cmake -B build --preset windows-publish-x64 "-DMAA_HASH_VERSION=$env:TAG"
-cmake --build --preset windows-publish-x64 --parallel $env:NUMBER_OF_PROCESSORS
-cmake --build build --target MAA.Updater --config RelWithDebInfo --parallel $env:NUMBER_OF_PROCESSORS
-cmake --install build --config RelWithDebInfo
-
-gh release download v5.13.0 --repo MaaXYZ/MaaFramework --pattern '*win-x86_64*.zip' --output framework.zip
-Expand-Archive -LiteralPath framework.zip -DestinationPath framework
-Copy-Item framework/bin/*Win32ControlUnit*,framework/bin/*AdbControlUnit* -Destination install
 Set-Content -Path global.json -Value '{"sdk":{"version":"10.0.302","rollForward":"disable"}}'
+dotnet restore src/MaaWpfGui/MaaWpfGui.csproj -p:Platform=x64 -r win-x64
 dotnet publish src/MaaWpfGui/MaaWpfGui.csproj -c Release -p:Platform=x64 -r win-x64 --self-contained true -o install `
     "-p:Version=$version" "-p:FileVersion=$version" "-p:AssemblyVersion=$version" `
     "-p:InformationalVersion=$env:TAG" -p:IncludeSourceRevisionInInformationalVersion=false
@@ -29,6 +21,17 @@ foreach ($clip in Get-ChildItem install/Res/Video -Filter *.mp4) {
     & $ffmpeg -v error -y -i $clip.FullName -map 0:v:0 -c:v copy -an silent.mp4
     Move-Item -LiteralPath silent.mp4 -Destination $clip.FullName -Force
 }
+
+gh release download v5.13.0 --repo MaaXYZ/MaaFramework --pattern '*win-x86_64*.zip' --output framework.zip
+Expand-Archive -LiteralPath framework.zip -DestinationPath framework
+Copy-Item framework/bin/*Win32ControlUnit*,framework/bin/*AdbControlUnit* -Destination install
+
+# The generated solution also contains the external WPF project. Build only the native targets here.
+python tools/maadeps-download.py x64-windows
+cmake -B build --preset windows-publish-x64 "-DMAA_HASH_VERSION=$env:TAG"
+cmake --build build --target MaaCore MaaAppHostStub MAA.Updater --config RelWithDebInfo --parallel $env:NUMBER_OF_PROCESSORS
+cmake --install build --config RelWithDebInfo
+
 Get-ChildItem install -File | Where-Object Extension -In '.pdb', '.h', '.bak' | Remove-Item
 if (Test-Path -LiteralPath install/msvc-debug) { Remove-Item -LiteralPath install/msvc-debug -Recurse }
 Copy-Item build/bin/RelWithDebInfo/MaaAppHostStub.exe install/MAA.exe -Force
