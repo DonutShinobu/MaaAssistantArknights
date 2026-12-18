@@ -38,8 +38,6 @@ using MaaWpfGui.Services.Web;
 using MaaWpfGui.States;
 using MaaWpfGui.Utilities;
 using MaaWpfGui.ViewModels.UI;
-using MaaWpfGui.ViewModels.UserControl.Settings;
-using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using Semver;
 using Serilog;
@@ -420,7 +418,7 @@ public partial class VersionUpdateDialogViewModel : Screen
             SetAndNotify(ref field, value);
             ConfigFactory.Root.Update.UpdatePackage = value;
 
-            // 非空赋值即注册新更新包（FakeUpdate / MaaApi / MirrorChyan 下载链都经此 setter 直写配置，不经 RegisterPendingUpdatePackage），须同步删失败标志防死循环；
+            // 非空赋值即注册新更新包（下载链经此 setter 直写配置），须同步删失败标志防死循环；
             // 空值（失败后的配置残留、资产名缺失）不删，保留标志供 AsstProxy.Init 启动期检测弹修复窗
             if (!string.IsNullOrWhiteSpace(value))
             {
@@ -439,16 +437,10 @@ public partial class VersionUpdateDialogViewModel : Screen
     /// </summary>
     public static bool IsArm => OsArchitecture.StartsWith("arm");
 
-    private const string MaaUpdateApi = "version/summary.json";
     private const int UpdatePackageDownloadMaxAttempts = 3;
 
     private JObject? _latestJson;
     private JObject? _assetsObject;
-
-    private string? _mirrorcDownloadUrl;
-    private string? _mirrorcVersionName;
-    private string? _mirrorcReleaseNote;
-    private bool _requiresFullPackageConfirmation;
 
     /// <summary>
     /// Gets a value indicating whether the installation only allows full package updates.
@@ -525,24 +517,6 @@ public partial class VersionUpdateDialogViewModel : Screen
         CredentialError,
     }
 
-    public enum AppUpdateSource
-    {
-        /// <summary>
-        /// Maa API
-        /// </summary>
-        MaaApi,
-
-        /// <summary>
-        /// GitHub API
-        /// </summary>
-        GitHub,
-
-        /// <summary>
-        /// MirrorChyan
-        /// </summary>
-        MirrorChyan,
-    }
-
     /// <summary>
     /// Gets or sets a value indicating whether to show the update.
     /// </summary>
@@ -579,17 +553,6 @@ public partial class VersionUpdateDialogViewModel : Screen
 
             if (!IsDebugVersion())
             {
-                if (SettingsViewModel.VersionUpdateSettings.UpdateSource == UpdateSource.MirrorChyan && string.IsNullOrEmpty(SettingsViewModel.VersionUpdateSettings.MirrorChyanCdk))
-                {
-                    _ = Task.Run(() =>
-                        MessageBoxHelper.Show(
-                            LocalizationHelper.GetString("Settings.Update.MirrorChyan.SelectedButNoCdk"),
-                            LocalizationHelper.GetString("Common.Warning"),
-                            MessageBoxButton.OK,
-                            MessageBoxImage.Warning,
-                            ok: LocalizationHelper.GetString("Common.Ok")));
-                }
-
                 await VersionUpdateAndAskToRestartAsync();
                 await ResourceUpdater.ResourceUpdateAndReloadAsync();
             }
@@ -634,7 +597,7 @@ public partial class VersionUpdateDialogViewModel : Screen
             _ => string.Empty,
         };
 
-        if (toastMessage != string.Empty && !SettingsViewModel.VersionUpdateSettings.CurrentUpdateCredential.HasError)
+        if (toastMessage != string.Empty && !SettingsViewModel.VersionUpdateSettings.GitHubCredential.HasError)
         {
             ToastNotification.ShowDirect(toastMessage);
         }
@@ -675,19 +638,28 @@ public partial class VersionUpdateDialogViewModel : Screen
                 };
             }
 
-            var (checkRet, source) = await CheckUpdate();
-
-            if (checkRet != CheckUpdateRetT.OK)
+            if (IsDebugVersion())
             {
-                return checkRet;
+                return CheckUpdateRetT.NoNeedToUpdateDebugVersion;
             }
 
-            return source switch {
-                AppUpdateSource.MaaApi => await HandleUpdateFromGitHubRelease(),
-                AppUpdateSource.GitHub => await HandleUpdateFromGitHubRelease(_githubUpdateRequest),
-                AppUpdateSource.MirrorChyan => await HandleUpdateFromMirrorChyan(),
-                _ => CheckUpdateRetT.UnknownError,
-            };
+            var request = await SettingsViewModel.VersionUpdateSettings.GitHubCredential.BeginCheckAsync();
+            var (release, asset, ret) = await GitHubUpdateHelper.GetWorkshopReleaseAsync(request);
+            if (release is null || asset is null)
+            {
+                return ret;
+            }
+
+            var version = release["tag_name"]!.ToString();
+            if (!NeedToUpdate(version))
+            {
+                return CheckUpdateRetT.AlreadyLatest;
+            }
+
+            _latestVersion = version;
+            _latestJson = release;
+            _assetsObject = asset;
+            return await HandleUpdateFromGitHubRelease(request);
         }
         catch (OperationCanceledException)
         {
@@ -794,7 +766,7 @@ public partial class VersionUpdateDialogViewModel : Screen
 
             if (curHash != null && latestHash != null)
             {
-                body = $"**Full Changelog**: [{curHash} -> {latestHash}](https://github.com/MaaAssistantArknights/MaaAssistantArknights/compare/{curHash}...{latestHash})";
+                body = $"**Full Changelog**: [{curHash} -> {latestHash}](https://github.com/{MaaUrls.WorkshopRepository}/compare/{curHash}...{latestHash})";
             }
         }
 
@@ -820,7 +792,7 @@ public partial class VersionUpdateDialogViewModel : Screen
         }
 
         string plannedPackagePath = GetPlannedUpdatePackagePath(packageName);
-        if (_requiresFullPackageConfirmation && !ConfirmFullPackageUpdate(plannedPackagePath))
+        if (!ConfirmFullPackageUpdate(plannedPackagePath))
         {
             _logger.Information("Full package download canceled by user before download: {PackagePath}", plannedPackagePath);
             OutputDownloadProgress(string.Empty, downloading: false);
@@ -933,65 +905,6 @@ public partial class VersionUpdateDialogViewModel : Screen
         }
 
         toast.ShowUpdateVersion();
-    }
-
-    private async Task<CheckUpdateRetT> HandleUpdateFromMirrorChyan()
-    {
-        if (string.IsNullOrEmpty(_mirrorcDownloadUrl))
-        {
-            return CheckUpdateRetT.FailedToGetInfo;
-        }
-
-        UpdateTag = _mirrorcVersionName ?? string.Empty;
-        UpdateInfo = _mirrorcReleaseNote ?? string.Empty;
-        SettingsViewModel.VersionUpdateSettings.NewVersionFoundInfo = $"{LocalizationHelper.GetString("VersionUpdate.NewVersionFound.Title")}: {UpdateTag}";
-
-        bool goDownload = SettingsViewModel.VersionUpdateSettings.AutoDownloadUpdatePackage;
-
-        ShowUpdateInfo(true, LocalizationHelper.GetString("VersionUpdate.NewVersionFound.GoWebpage"), false);
-
-        if (!goDownload)
-        {
-            OutputDownloadProgress(string.Empty, downloading: false);
-            return CheckUpdateRetT.NoNeedToUpdate;
-        }
-
-        string packageName = "MirrorChyanApp" + _mirrorcVersionName + ".zip";
-        string plannedPackagePath = GetPlannedUpdatePackagePath(packageName);
-        if (_requiresFullPackageConfirmation && !ConfirmFullPackageUpdate(plannedPackagePath))
-        {
-            _logger.Information("MirrorChyan full package download canceled by user before download: {PackagePath}", plannedPackagePath);
-            OutputDownloadProgress(string.Empty, downloading: false);
-            return CheckUpdateRetT.NoNeedToUpdate;
-        }
-
-        var downloaded = await DownloadFromMirrorChyan(_mirrorcDownloadUrl,
-                    packageName, _mirrorcCancellationToken);
-
-        if (downloaded.Success)
-        {
-            UpdatePackageName = packageName;
-            OutputDownloadProgress(downloading: false, output: LocalizationHelper.GetString("VersionUpdate.NewVersionDownloadCompleted.Title"));
-        }
-        else
-        {
-            if (ShowDownloadRateLimit(downloaded))
-            {
-                return CheckUpdateRetT.NoNeedToUpdate;
-            }
-
-            OutputDownloadProgress(downloading: false, output: LocalizationHelper.GetString("VersionUpdate.NewVersionDownloadFailed.Title"));
-            {
-                using var toast = new ToastNotification(LocalizationHelper.GetString("VersionUpdate.NewVersionDownloadFailed.Title"));
-                toast.AppendContentText(LocalizationHelper.GetString("VersionUpdate.NewVersionDownloadFailed.Description"))
-                     .Show();
-            }
-
-            return CheckUpdateRetT.NoNeedToUpdate;
-        }
-
-        AchievementTrackerHelper.Instance.Unlock(AchievementIds.MirrorChyanFirstUse);
-        return CheckUpdateRetT.OK;
     }
 
     public async Task AskToRestart()
@@ -1111,46 +1024,20 @@ public partial class VersionUpdateDialogViewModel : Screen
             downloading: false);
 
         // 后续需要弹窗询问重启，保持 UI 上下文，不使用 ConfigureAwait(false)
-
-        // 先解析下载源并确认完整包覆盖风险，再执行下载；
-        // 与其他完整包更新入口保持一致，用户拒绝时不必下载 200MB+ 的完整包
-        // 填写 Token 时通过 GitHub 更新响应验证并解析完整包，其他情况沿用更新源配置。
-        var settings = SettingsViewModel.VersionUpdateSettings;
-        var source = settings.UpdateSource;
-        var credential = settings.CurrentUpdateCredential;
-        int revision = credential.Revision;
-        var request = await credential.BeginCheckAsync();
-        if (source != settings.UpdateSource || revision != credential.Revision)
+        var request = await SettingsViewModel.VersionUpdateSettings.GitHubCredential.BeginCheckAsync();
+        var (_, asset, ret) = await GitHubUpdateHelper.GetWorkshopReleaseAsync(request);
+        if (ret == CheckUpdateRetT.NoNeedToUpdate)
         {
             return IntegrityRepairResult.Canceled;
         }
 
-        var githubRequest = source == UpdateSource.GitHub ? request : null;
-        MirrorChyanRepairPackage? mirrorChyanPackage = null;
-        if (source == UpdateSource.MirrorChyan && request is { } mirrorRequest)
+        if (asset is null)
         {
-            mirrorChyanPackage = await ResolveMirrorChyanRepairPackageAsync(mirrorRequest);
-        }
-        if (source != settings.UpdateSource || revision != credential.Revision)
-        {
-            return IntegrityRepairResult.Canceled;
-        }
-
-        var releasePackage = mirrorChyanPackage is null
-            ? await ResolveReleaseRepairPackageAsync(githubRequest)
-            : null;
-        if (source != settings.UpdateSource || revision != credential.Revision)
-        {
-            return IntegrityRepairResult.Canceled;
-        }
-
-        if (mirrorChyanPackage is null && releasePackage is null)
-        {
-            FailIntegrityRepair("Integrity repair: no full package source resolved");
+            FailIntegrityRepair("Integrity repair: no Workshop package available");
             return IntegrityRepairResult.Failed;
         }
 
-        string plannedPackagePath = GetPlannedUpdatePackagePath(mirrorChyanPackage?.PackageName ?? releasePackage!.PackageName);
+        string plannedPackagePath = GetPlannedUpdatePackagePath(asset["name"]!.ToString());
         if (!ConfirmFullPackageUpdate(plannedPackagePath))
         {
             _logger.Information("Integrity repair full package application canceled by user: {PackagePath}", plannedPackagePath);
@@ -1160,46 +1047,16 @@ public partial class VersionUpdateDialogViewModel : Screen
             return IntegrityRepairResult.Canceled;
         }
 
-        string? packagePath = null;
-        if (mirrorChyanPackage is not null)
+        OutputDownloadProgress(LocalizationHelper.GetString("VersionUpdate.IntegrityRepair.Downloading"), downloading: true, globalSource: true);
+        string? url = await GetGitHubAssetDownloadUrlAsync(asset, request);
+        if (url is null || !(await DownloadGithubAssets(url, asset, request)).Success)
         {
-            _logger.Information("Integrity repair: downloading full package {PackageName} from MirrorChyan", mirrorChyanPackage.PackageName);
-            OutputDownloadProgress(LocalizationHelper.GetString("VersionUpdate.IntegrityRepair.Downloading"), downloading: true, globalSource: false);
-            if ((await DownloadFromMirrorChyan(mirrorChyanPackage.DownloadUrl, mirrorChyanPackage.PackageName, mirrorChyanPackage.CancellationToken)).Success)
-            {
-                packagePath = GetPlannedUpdatePackagePath(mirrorChyanPackage.PackageName);
-            }
-            else
-            {
-                _logger.Warning("Integrity repair: MirrorChyan download failed, falling back to maaApi");
-            }
-        }
-
-        if (packagePath is null)
-        {
-            releasePackage ??= await ResolveReleaseRepairPackageAsync(githubRequest);
-            if (releasePackage is null)
-            {
-                FailIntegrityRepair("Integrity repair: no release full package resolved");
-                return IntegrityRepairResult.Failed;
-            }
-
-            _logger.Information("Integrity repair: downloading release full package {PackageName}", releasePackage.PackageName);
-            OutputDownloadProgress(LocalizationHelper.GetString("VersionUpdate.IntegrityRepair.Downloading"), downloading: true, globalSource: true);
-            if ((await DownloadGithubAssets(releasePackage.DownloadUrl, releasePackage.Asset, request)).Success)
-            {
-                packagePath = GetPlannedUpdatePackagePath(releasePackage.PackageName);
-            }
-        }
-
-        if (packagePath is null)
-        {
-            FailIntegrityRepair("Integrity repair download failed from all sources");
+            FailIntegrityRepair("Integrity repair download failed");
             return IntegrityRepairResult.Failed;
         }
 
-        string arch = IsArm ? "arm64" : "x64";
-
+        var packagePath = plannedPackagePath;
+        const string arch = "x64";
         var importResult = PendingUpdateApplier.TryRegisterLocalPackage(
             packagePath,
             _curVersion,
@@ -1234,158 +1091,6 @@ public partial class VersionUpdateDialogViewModel : Screen
     {
         _logger.Error(reason);
         OutputDownloadProgress(downloading: false, output: LocalizationHelper.GetString("VersionUpdate.IntegrityRepair.Failed"));
-    }
-
-    private sealed record MirrorChyanRepairPackage(string PackageName, string DownloadUrl, CancellationToken CancellationToken);
-
-    private sealed record ReleaseRepairPackage(string PackageName, JObject Asset, string DownloadUrl);
-
-    /// <summary>
-    /// 获取当前更新渠道的 MirrorChyan / maaApi 标识（stable / beta / alpha）。
-    /// </summary>
-    /// <returns>渠道标识字符串。</returns>
-    private static string GetUpdateChannel()
-    {
-        return SettingsViewModel.VersionUpdateSettings.VersionType switch {
-            VersionUpdateSettingsUserControlModel.UpdateVersionType.Beta => "beta",
-            VersionUpdateSettingsUserControlModel.UpdateVersionType.Nightly => "alpha",
-            _ => "stable",
-        };
-    }
-
-    /// <summary>
-    /// 构造 MirrorChyan 更新查询 URL。
-    /// </summary>
-    /// <param name="cdk">MirrorChyan CDK。</param>
-    /// <param name="currentVersion">当前版本；传 null 时不携带，MirrorChyan 视为全新安装并直接返回完整包。</param>
-    /// <returns>查询 URL。</returns>
-    private static string BuildMirrorChyanUpdateUrl(string cdk, string? currentVersion)
-    {
-        string arch = IsArm ? "arm64" : "x64";
-        var spid = HardwareInfoUtility.GetMachineGuid().StableHash();
-        string currentVersionPart = string.IsNullOrEmpty(currentVersion) ? string.Empty : $"current_version={currentVersion}&";
-        return $"{MaaUrls.MirrorChyanAppUpdate}?{currentVersionPart}cdk={Uri.EscapeDataString(cdk)}&user_agent=MaaWpfGui&os=win&arch={arch}&channel={GetUpdateChannel()}&sp_id={spid}";
-    }
-
-    /// <summary>
-    /// 从 MirrorChyan 解析当前渠道完整包的下载信息（不执行下载）。
-    /// </summary>
-    /// <returns>解析结果；解析失败时返回 null，交给 maaApi 兜底。</returns>
-    private async Task<MirrorChyanRepairPackage?> ResolveMirrorChyanRepairPackageAsync(UpdateCredentialRequest check)
-    {
-        try
-        {
-            // 修复场景不传当前版本：MirrorChyan 视为全新安装，直接返回完整包，
-            // 避免已是最新版本时拿不到下载地址
-            string url = BuildMirrorChyanUpdateUrl(check.Value, currentVersion: null);
-            var (data, ret) = await MirrorChyanUpdateHelper.RequestAsync(url, check).ConfigureAwait(false);
-            check.CancellationToken.ThrowIfCancellationRequested();
-            if (ret != CheckUpdateRetT.OK)
-            {
-                return null;
-            }
-            string? downloadUrl = data?["data"]?["url"]?.ToString();
-            string? versionName = data?["data"]?["version_name"]?.ToString();
-            if (string.IsNullOrEmpty(downloadUrl) || string.IsNullOrEmpty(versionName))
-            {
-                // 交给 maaApi 兜底
-                return null;
-            }
-
-            // 文件名需符合完整包命名规范（MAA-vX.X.X-win-x64.zip），否则注册时的包名校验不通过
-            return new MirrorChyanRepairPackage($"MAA-{versionName}-win-{(IsArm ? "arm64" : "x64")}.zip", downloadUrl, check.CancellationToken);
-        }
-        catch (OperationCanceledException)
-        {
-            throw;
-        }
-        catch (Exception ex)
-        {
-            _logger.Error(ex, "Failed to resolve full package from MirrorChyan for integrity repair");
-            return null;
-        }
-    }
-
-    /// <summary>
-    /// 从 GitHub 或 MAA API 解析当前渠道完整包的下载信息（不执行下载）。
-    /// </summary>
-    /// <param name="request">本次 GitHub 凭据快照；为空时使用 MAA API。</param>
-    /// <returns>解析结果；解析失败时返回 null。</returns>
-    private static async Task<ReleaseRepairPackage?> ResolveReleaseRepairPackageAsync(UpdateCredentialRequest? request)
-    {
-        var cancellationToken = request?.CancellationToken ?? default;
-        try
-        {
-            string versionType = GetUpdateChannel();
-
-            JObject? release;
-            string? latestVersion;
-            if (request is { } check)
-            {
-                (release, _) = await GitHubUpdateHelper.GetLatestReleaseAsync(check, versionType).ConfigureAwait(false);
-                cancellationToken.ThrowIfCancellationRequested();
-                latestVersion = release?["tag_name"]?.ToString();
-                if (release is null)
-                {
-                    request = null;
-                    _logger.Warning("GitHub repair metadata unavailable, falling back to Maa API");
-                    var (_, json) = await Instances.MaaApiService.RequestMaaApiWithCache($"version/{versionType}.json", false).ConfigureAwait(false);
-                    release = json?["details"] as JObject;
-                    latestVersion = json?["version"]?.ToString();
-                }
-            }
-            else
-            {
-                var (_, json) = await Instances.MaaApiService.RequestMaaApiWithCache($"version/{versionType}.json", false).ConfigureAwait(false);
-                release = json?["details"] as JObject;
-                latestVersion = json?["version"]?.ToString();
-            }
-
-            if (release?["assets"] is not JArray assets)
-            {
-                return null;
-            }
-
-            // 与 GetVersionDetailsByMaaApi 一致，只认 MAA-<版本>-win-<架构>.zip 命名，
-            // 避免误选同样含 win 的 DebugSymbol 等组件资产
-            if (string.IsNullOrEmpty(latestVersion))
-            {
-                _logger.Error("No release version found for integrity repair");
-                return null;
-            }
-
-            string packageName = $"MAA-{latestVersion}-win-{(IsArm ? "arm64" : "x64")}.zip";
-            foreach (var asset in assets)
-            {
-                if (!string.Equals(asset["name"]?.ToString(), packageName, StringComparison.OrdinalIgnoreCase) ||
-                    asset is not JObject fullPackage)
-                {
-                    continue;
-                }
-
-                string? rawUrl = await GetGitHubAssetDownloadUrlAsync(fullPackage, request).ConfigureAwait(false);
-                rawUrl ??= GitHubUpdateHelper.GetBrowserDownloadUrl(fullPackage);
-                if (string.IsNullOrEmpty(rawUrl))
-                {
-                    return null;
-                }
-
-                return new ReleaseRepairPackage(fullPackage["name"]!.ToString(), fullPackage, rawUrl);
-            }
-
-            _logger.Error("No full package asset found in release for integrity repair");
-            return null;
-        }
-        catch (Exception ex)
-        {
-            if (ex is OperationCanceledException && cancellationToken.IsCancellationRequested)
-            {
-                throw;
-            }
-
-            _logger.Error(ex, "Failed to resolve release full package for integrity repair");
-            return null;
-        }
     }
 
     public static bool ConfirmFullPackageUpdate(string packagePath)
@@ -1451,282 +1156,6 @@ public partial class VersionUpdateDialogViewModel : Screen
                 Bootstrapper.ShutdownAndRestartWithoutArgs();
             }
         }
-    }
-
-    /// <summary>
-    /// 检查更新。
-    /// </summary>
-    /// <returns>检查到更新返回 <see langword="true"/>，反之则返回 <see langword="false"/>。</returns>
-    private async Task<(CheckUpdateRetT Ret, AppUpdateSource? Source)> CheckUpdate()
-    {
-        _githubUpdateRequest = null;
-
-        // 调试版不检查更新
-        if (IsDebugVersion())
-        {
-            return (CheckUpdateRetT.NoNeedToUpdateDebugVersion, null);
-        }
-
-        var settings = SettingsViewModel.VersionUpdateSettings;
-        var source = settings.UpdateSource;
-        var credential = settings.CurrentUpdateCredential;
-        int revision = credential.Revision;
-        var request = await credential.BeginCheckAsync();
-        if (source != settings.UpdateSource || revision != credential.Revision)
-        {
-            return (CheckUpdateRetT.NoNeedToUpdate, null);
-        }
-
-        _githubUpdateRequest = source == UpdateSource.GitHub ? request : null;
-        if (source == UpdateSource.GitHub && request is { } check)
-        {
-            var (release, ret) = await GitHubUpdateHelper.GetLatestReleaseAsync(check, GetUpdateChannel());
-            if (ret == CheckUpdateRetT.NoNeedToUpdate || source != settings.UpdateSource || revision != credential.Revision)
-            {
-                return (CheckUpdateRetT.NoNeedToUpdate, null);
-            }
-
-            if (release is not null)
-            {
-                return (ReadReleaseDetails(release, release["tag_name"]?.ToString()), AppUpdateSource.GitHub);
-            }
-
-            _logger.Warning("GitHub update metadata unavailable, falling back to Maa API");
-            var fallbackRet = await CheckUpdateByMaaApi();
-            if (source != settings.UpdateSource || revision != credential.Revision)
-            {
-                return (CheckUpdateRetT.NoNeedToUpdate, null);
-            }
-
-            return (fallbackRet, AppUpdateSource.MaaApi);
-        }
-
-        if (SettingsViewModel.VersionUpdateSettings.UpdateSource == UpdateSource.MirrorChyan)
-        {
-            try
-            {
-                var ret = await CheckUpdateByMirrorChyan(request);
-                if (source != settings.UpdateSource || revision != credential.Revision)
-                {
-                    return (CheckUpdateRetT.NoNeedToUpdate, null);
-                }
-
-                if (ret is CheckUpdateRetT.OK or CheckUpdateRetT.AlreadyLatest or CheckUpdateRetT.NoNeedToUpdate)
-                {
-                    return (ret, AppUpdateSource.MirrorChyan);
-                }
-            }
-            catch (Exception ex)
-            {
-                _logger.Error(ex, "Failed to check update by MirrorChyan, rollback to maaApi");
-            }
-        }
-
-        try
-        {
-            var ret = await CheckUpdateByMaaApi();
-            if (source != settings.UpdateSource || revision != credential.Revision)
-            {
-                return (CheckUpdateRetT.NoNeedToUpdate, null);
-            }
-
-            return (ret, AppUpdateSource.MaaApi);
-        }
-        catch (Exception ex)
-        {
-            _logger.Error(ex, "Failed to check update by Maa API.");
-            return (CheckUpdateRetT.FailedToGetInfo, AppUpdateSource.MaaApi);
-        }
-    }
-
-    private async Task<CheckUpdateRetT> CheckUpdateByMaaApi()
-    {
-        var (_, json) = await Instances.MaaApiService.RequestMaaApiWithCache(MaaUpdateApi);
-
-        if (json is null)
-        {
-            _logger.Error("Failed to get update info from MAA API.");
-            return CheckUpdateRetT.FailedToGetInfo;
-        }
-
-        string versionType = GetUpdateChannel();
-
-        var latestVersion = json[versionType]?["version"]?.ToString();
-
-        latestVersion ??= string.Empty;
-
-        if (!NeedToUpdate(latestVersion))
-        {
-            return CheckUpdateRetT.AlreadyLatest;
-        }
-
-        return await GetVersionDetailsByMaaApi(versionType);
-    }
-
-    private async Task<CheckUpdateRetT> GetVersionDetailsByMaaApi(string versionType)
-    {
-        var (_, json) = await Instances.MaaApiService.RequestMaaApiWithCache($"version/{versionType}.json", false);
-        if (json is null)
-        {
-            return CheckUpdateRetT.NetworkError;
-        }
-
-        return ReadReleaseDetails(json["details"] as JObject, json["version"]?.ToString());
-    }
-
-    private UpdateCredentialRequest? _githubUpdateRequest;
-    private CancellationToken _mirrorcCancellationToken;
-
-    private CheckUpdateRetT ReadReleaseDetails(JObject? release, string? latestVersion)
-    {
-        _requiresFullPackageConfirmation = false;
-        _assetsObject = null;
-
-        if (string.IsNullOrEmpty(latestVersion) || release?["assets"] is not JArray assets)
-        {
-            return CheckUpdateRetT.FailedToGetInfo;
-        }
-
-        if (!NeedToUpdate(latestVersion))
-        {
-            return CheckUpdateRetT.AlreadyLatest;
-        }
-
-        _latestVersion = latestVersion;
-        _latestJson = release;
-
-        JObject? fullPackage = null;
-
-        var curVersionLower = _curVersion.ToLower();
-        var latestVersionLower = _latestVersion.ToLower();
-        foreach (var curAssets in assets)
-        {
-            string? name = curAssets["name"]?.ToString().ToLower();
-            if (name == null)
-            {
-                continue;
-            }
-
-            if (name == $"maa-{latestVersionLower}-win-{(IsArm ? "arm64" : "x64")}.zip")
-            {
-                fullPackage = curAssets as JObject;
-            }
-
-            if (name == $"maacomponent-ota-{curVersionLower}_{latestVersionLower}-win-{(IsArm ? "arm64" : "x64")}.zip")
-            {
-                _assetsObject = curAssets as JObject;
-                break;
-            }
-        }
-
-        if (_assetsObject == null && fullPackage != null && SettingsViewModel.VersionUpdateSettings.AutoDownloadUpdatePackage)
-        {
-            _assetsObject = fullPackage;
-            _requiresFullPackageConfirmation = true;
-            _logger.Warning("No OTA package found, but full package found.");
-            using var toast = new ToastNotification(LocalizationHelper.GetString("VersionUpdate.NewVersionNoOtaPackage"));
-            toast.Show(30);
-            Instances.TaskQueueViewModel.AddLog(LocalizationHelper.GetString("VersionUpdate.NewVersionNoOtaPackage"), UiLogColor.Warning);
-        }
-
-        return CheckUpdateRetT.OK;
-    }
-
-    private async Task<CheckUpdateRetT> CheckUpdateByMirrorChyan(UpdateCredentialRequest? request)
-    {
-        _requiresFullPackageConfirmation = false;
-
-        _mirrorcCancellationToken = request?.CancellationToken ?? default;
-        var cdk = request?.Value ?? string.Empty;
-        string url = BuildMirrorChyanUpdateUrl(cdk, currentVersion: _curVersion);
-        var (data, ret) = await MirrorChyanUpdateHelper.RequestAsync(url, request);
-        if (ret != CheckUpdateRetT.OK || data is null)
-        {
-            return ret;
-        }
-
-        var version = data["data"]?["version_name"]?.ToString();
-        if (string.IsNullOrEmpty(version))
-        {
-            return CheckUpdateRetT.UnknownError;
-        }
-
-        if (!NeedToUpdate(version))
-        {
-            return CheckUpdateRetT.AlreadyLatest;
-        }
-
-        var (data1, ret1) = await TryWaitForMirrorChyanOtaAsync(url, data, request);
-        if (ret1 != CheckUpdateRetT.OK || data1 is null)
-        {
-            return ret1;
-        }
-
-        data = data1;
-
-        // 到这里已经确定有新版本了
-        _logger.Information("New version found: {Version}", version);
-
-        _mirrorcVersionName = version;
-        _mirrorcReleaseNote = data["data"]?["release_note"]?.ToString();
-
-        if (string.IsNullOrEmpty(cdk))
-        {
-            return CheckUpdateRetT.NoMirrorChyanCdk;
-        }
-
-        _mirrorcDownloadUrl = data["data"]?["url"]?.ToString();
-
-        return CheckUpdateRetT.OK;
-    }
-
-    /// <summary>
-    /// MirrorChyan 在收到首个请求后会开始打包 OTA，打包过程中返回完整包。
-    /// 等待 10s 后重试，通常此时 OTA 包已就绪；若重试后仍为完整包则走完整包更新途径。
-    /// </summary>
-    private async Task<(JObject? Data, CheckUpdateRetT Ret)> TryWaitForMirrorChyanOtaAsync(string url, JObject data, UpdateCredentialRequest? request)
-    {
-        if (data["data"]?["update_type"]?.ToObject<string>() != "full")
-        {
-            return (data, CheckUpdateRetT.OK);
-        }
-
-        _logger.Information("MirrorChyan returned full package, OTA may be building. Will retry after 10s.");
-        ToastNotification.ShowDirect(LocalizationHelper.GetString("VersionUpdate.MirrorChyan.BuildingOta"));
-        Instances.TaskQueueViewModel.AddLog(LocalizationHelper.GetString("VersionUpdate.NewVersionIsBeingBuilt"), UiLogColor.Info);
-
-        try
-        {
-            await Task.Delay(10000, request?.CancellationToken ?? default);
-        }
-        catch (OperationCanceledException)
-        {
-            return (null, CheckUpdateRetT.NoNeedToUpdate);
-        }
-
-        // 重试请求，检查 OTA 包是否已就绪
-        var (retryData, ret) = await MirrorChyanUpdateHelper.RequestAsync(url, request, preserveCredentialOnFailure: true);
-        if (ret is CheckUpdateRetT.CredentialError or CheckUpdateRetT.NoNeedToUpdate)
-        {
-            return (null, ret);
-        }
-        if (retryData != null && retryData["data"]?["update_type"]?.ToObject<string>() != "full")
-        {
-            // 重试成功，OTA 包已就绪，使用新的响应数据
-            _logger.Information("MirrorChyan OTA package ready after retry.");
-            return (retryData, CheckUpdateRetT.OK);
-        }
-
-        // 重试后仍是完整包或重试失败，走完整包更新途径
-        _logger.Warning("MirrorChyan still returning full package after retry (or retry failed).");
-        _requiresFullPackageConfirmation = true;
-        if (SettingsViewModel.VersionUpdateSettings.AutoDownloadUpdatePackage)
-        {
-            ToastNotification.ShowDirect(LocalizationHelper.GetString("VersionUpdate.NewVersionNoOtaPackage"));
-            Instances.TaskQueueViewModel.AddLog(LocalizationHelper.GetString("VersionUpdate.NewVersionNoOtaPackage"), UiLogColor.Warning);
-        }
-
-        return (data, CheckUpdateRetT.OK);
     }
 
     private bool NeedToUpdate(string latestVersion)
@@ -1802,6 +1231,17 @@ public partial class VersionUpdateDialogViewModel : Screen
                 downloaded = await DownloadUpdatePackageWithRetryAsync(DownloadAsync, uri, cancellationToken).ConfigureAwait(false);
             }
 
+            if (downloaded.Success)
+            {
+                var path = GetPlannedUpdatePackagePath(assetsObject["name"]!.ToString());
+                if (!await GitHubUpdateHelper.VerifyWorkshopPackageAsync(path, assetsObject, cancellationToken).ConfigureAwait(false))
+                {
+                    _logger.Error("Workshop package size or SHA-256 mismatch");
+                    File.Delete(path);
+                    return new(false);
+                }
+            }
+
             return downloaded;
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
@@ -1821,27 +1261,7 @@ public partial class VersionUpdateDialogViewModel : Screen
             return await GitHubUpdateHelper.ResolveAssetApiUrlAsync(asset, check).ConfigureAwait(false);
         }
 
-        return asset["browser_download_url"]?.ToString();
-    }
-
-    private static async Task<HttpDownloadResult> DownloadFromMirrorChyan(string url, string filename, CancellationToken cancellationToken = default)
-    {
-        try
-        {
-            var uri = new Uri(url);
-            return await DownloadUpdatePackageWithRetryAsync(
-                    () => Instances.HttpService.DownloadFileWithResultAsync(uri, filename, token: cancellationToken),
-                    uri, cancellationToken: cancellationToken)
-                .ConfigureAwait(false);
-        }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-        {
-            throw;
-        }
-        catch (Exception)
-        {
-            return new(false);
-        }
+        return GitHubUpdateHelper.GetBrowserDownloadUrl(asset);
     }
 
     private static async Task<HttpDownloadResult> DownloadUpdatePackageWithRetryAsync(Func<Task<HttpDownloadResult>> download, Uri uri, CancellationToken cancellationToken = default)

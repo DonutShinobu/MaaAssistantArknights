@@ -17,9 +17,12 @@ using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Globalization;
+using System.IO;
 using System.Linq;
 using System.Net;
 using System.Net.Http;
+using System.Security.Cryptography;
+using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
 using MaaWpfGui.Constants;
@@ -143,25 +146,90 @@ public static class GitHubUpdateHelper
         }
     }
 
-    public static async Task<(JObject? Data, CheckUpdateRetT Ret)> GetLatestReleaseAsync(UpdateCredentialRequest request, string channel)
+    // Program updates and repairs share one source. The resource updater uses RequestAsync independently.
+    internal static async Task<(JObject? Release, JObject? Asset, CheckUpdateRetT Ret)> GetWorkshopReleaseAsync(UpdateCredentialRequest? request)
     {
-        if (channel is not ("stable" or "beta" or "alpha"))
+        var url = $"{MaaUrls.GitHubApi}/repos/{MaaUrls.WorkshopRepository}/releases/latest";
+        try
         {
-            return (null, CheckUpdateRetT.FailedToGetInfo);
+            JObject? release;
+            if (request is { } check)
+            {
+                var (data, ret) = await RequestAsync(url, check, cacheManifest: true).ConfigureAwait(false);
+                if (ret != CheckUpdateRetT.OK)
+                {
+                    return (null, null, ret);
+                }
+
+                release = data;
+            }
+            else
+            {
+                using var response = await Instances.HttpService.GetAsync(new Uri(url)).ConfigureAwait(false);
+                if (!response.IsSuccessStatusCode)
+                {
+                    return (null, null, CheckUpdateRetT.NetworkError);
+                }
+
+                release = JObject.Parse(await response.Content.ReadAsStringAsync().ConfigureAwait(false));
+            }
+
+            var asset = SelectWorkshopAsset(release);
+            return asset is null ? (null, null, CheckUpdateRetT.FailedToGetInfo) : (release, asset, CheckUpdateRetT.OK);
+        }
+        catch (OperationCanceledException) when (request?.CancellationToken.IsCancellationRequested == true)
+        {
+            return (null, null, CheckUpdateRetT.NoNeedToUpdate);
+        }
+        catch (Exception ex)
+        {
+            _logger.Warning("Failed to read Workshop release: {ExceptionType}", ex.GetType().Name);
+            return (null, null, CheckUpdateRetT.NetworkError);
+        }
+    }
+
+    internal static JObject? SelectWorkshopAsset(JObject? release)
+    {
+        if (release?["draft"]?.Type != JTokenType.Boolean || release.Value<bool>("draft") ||
+            release["prerelease"]?.Type != JTokenType.Boolean || release.Value<bool>("prerelease") ||
+            release["tag_name"]?.Value<string>() is not { } tag ||
+            !Regex.IsMatch(tag, @"\Av[0-9]+\.[0-9]+\.[0-9]+-workshop\.[1-9][0-9]*\z") ||
+            !SemVersion.TryParse(tag, SemVersionStyles.AllowLowerV, out _) ||
+            release["html_url"]?.Value<string>() != $"{MaaUrls.WorkshopReleases}/tag/{tag}" ||
+            release["assets"] is not JArray assets)
+        {
+            return null;
         }
 
-        // Use the publisher's channel selection and combined full/OTA asset list.
-        // Authentication stays on api.github.com; this cache is separate from MAA API data.
-        var (manifest, ret) = await RequestAsync(
-            $"{MaaUrls.GitHubApi}/repos/MaaAssistantArknights/MaaRelease/contents/MaaAssistantArknights/api/version/{channel}.json?ref=main",
-            request, cacheManifest: true, rawContent: true).ConfigureAwait(false);
-        if (ret != CheckUpdateRetT.OK)
+        var file = $"MAA-{tag}-win-x64.zip";
+        var matches = assets.OfType<JObject>().Where(a => a["name"]?.Value<string>() == file).Take(2).ToList();
+        if (matches.Count != 1)
         {
-            return (null, ret);
+            return null;
         }
 
-        var release = GetManifestRelease(manifest)?.DeepClone() as JObject;
-        return (release, release is null ? CheckUpdateRetT.FailedToGetInfo : CheckUpdateRetT.OK);
+        var asset = matches[0];
+        if (asset["state"]?.Value<string>() != "uploaded" || asset.Value<long>("size") <= 0 ||
+            !Regex.IsMatch(asset["digest"]?.Value<string>() ?? string.Empty, @"\Asha256:[0-9a-fA-F]{64}\z") ||
+            GetBrowserDownloadUrl(asset) != $"{MaaUrls.WorkshopReleases}/download/{tag}/{file}" ||
+            asset.Value<long>("id") <= 0 || asset["url"]?.Value<string>() != $"{MaaUrls.GitHubApi}/repos/{MaaUrls.WorkshopRepository}/releases/assets/{asset["id"]}")
+        {
+            return null;
+        }
+
+        return asset;
+    }
+
+    internal static async Task<bool> VerifyWorkshopPackageAsync(string path, JObject asset, CancellationToken token)
+    {
+        await using var file = File.OpenRead(path);
+        if (file.Length != asset.Value<long>("size"))
+        {
+            return false;
+        }
+
+        var hash = await SHA256.HashDataAsync(file, token).ConfigureAwait(false);
+        return string.Equals($"sha256:{Convert.ToHexString(hash)}", asset.Value<string>("digest"), StringComparison.OrdinalIgnoreCase);
     }
 
     public static async Task<string?> ResolveAssetApiUrlAsync(JObject asset, UpdateCredentialRequest request)
@@ -232,22 +300,8 @@ public static class GitHubUpdateHelper
         }
     }
 
-    private static JObject? GetManifestRelease(JToken? manifest)
-    {
-        if (manifest is not JObject data || data["version"]?.Type != JTokenType.String ||
-            !SemVersion.TryParse(data.Value<string>("version"), SemVersionStyles.AllowLowerV, out _) ||
-            data["details"] is not JObject release || release["assets"] is not JArray ||
-            release.Value<bool>("draft") || release["tag_name"]?.Value<string>() != data.Value<string>("version"))
-        {
-            return null;
-        }
-
-        return release;
-    }
-
     private static bool IsUpdateRepository(string owner, string repository) =>
-        owner.Equals("MaaAssistantArknights", StringComparison.OrdinalIgnoreCase) &&
-        (repository.Equals("MaaAssistantArknights", StringComparison.OrdinalIgnoreCase) || repository.Equals("MaaRelease", StringComparison.OrdinalIgnoreCase));
+        $"{owner}/{repository}".Equals(MaaUrls.WorkshopRepository, StringComparison.OrdinalIgnoreCase);
 
     private static bool IsReleaseAssetApiUrl(Uri uri, string? repository = null)
     {
@@ -337,7 +391,7 @@ public static class GitHubUpdateHelper
             return null;
         }
 
-        if (cacheManifest && response.StatusCode != HttpStatusCode.NotModified && json is { } manifest && GetManifestRelease(manifest) is not null)
+        if (cacheManifest && response.StatusCode != HttpStatusCode.NotModified && json is { } manifest && SelectWorkshopAsset(manifest) is not null)
         {
             if (response.Headers.ETag is { } etag)
             {

@@ -93,14 +93,14 @@
                             Text="{DynamicResource Settings.Update.Channel}" />
                         <controls:TooltipBlock TooltipText="{DynamicResource Settings.Update.Channel.Tip}" />
                     </StackPanel>
-                    <hc:ComboBox
-                        Width="150"
-                        HorizontalAlignment="Left"
-                        VerticalAlignment="Center"
-                        DisplayMemberPath="Display"
-                        ItemsSource="{Binding VersionTypeList}"
-                        SelectedValue="{Binding VersionType}"
-                        SelectedValuePath="Value" />
+                    <controls:TextBlock Margin="8,0,0,0">
+                        <Hyperlink
+                            Cursor="Hand"
+                            NavigateUri="{Binding Source={x:Static constants:MaaUrls.WorkshopReleases}}"
+                            TextDecorations="None">
+                            <TextBlock Style="{StaticResource HyperlinkTextBlockStyle}" Text="{DynamicResource Settings.Update.WorkshopReleases}" />
+                        </Hyperlink>
+                    </controls:TextBlock>
                 </StackPanel>
 
                 <StackPanel>

@@ -1937,14 +1937,13 @@ MAA は非インストール型のアプリケーションであり、レジス�
     <system:String x:Key="Settings.Update.AutoDownload.Tip" xml:space="preserve">オフの場合、更新の検出時（手動で ｢{key=Settings.Update.CheckNow}｣ を実行した場合を含む）に自動ダウンロードは行われず、ダウンロードリンク付きのシステム通知のみが表示されます。リンク先から更新パッケージをダウンロードし、MAA にドラッグして手動更新できます。
 システム通知が無効な場合はアプリ内通知に切り替わりますが、アプリ内通知には操作可能なダウンロードボタンは提供されません。</system:String>
     <system:String x:Key="Settings.Update.AutoInstall">自動インストール更新</system:String>
-    <system:String x:Key="Settings.Update.AutoInstall.Tip">新しいバージョンが見つかっても確認ダイアログを表示せず、タスクの空き時間に自動的にアップデートして MAA を再起動します</system:String>
+    <system:String x:Key="Settings.Update.AutoInstall.Tip">フルパッケージのダウンロードを承認すると、待機中に自動でインストールして再起動します。</system:String>
     <system:String x:Key="Settings.Update.BuildDateTime">ビルド日付</system:String>
-    <system:String x:Key="Settings.Update.Channel">更新チャネル</system:String>
+    <system:String x:Key="Settings.Update.Channel">アプリの更新</system:String>
     <system:String x:Key="Settings.Update.Channel.Beta">ベータ版</system:String>
     <system:String x:Key="Settings.Update.Channel.Nightly">内部テスト版</system:String>
     <system:String x:Key="Settings.Update.Channel.Stable">安定版</system:String>
-    <system:String x:Key="Settings.Update.Channel.Tip" xml:space="preserve">• {key=Settings.Update.Channel.Beta}: いくつかの小さなバグが含まれる可能性がありますが、新しい機能やテーマはより早くサポートされます。
-• {key=Settings.Update.Channel.Stable}: バグは少なくなりますが、新機能や新しいテーマのサポートは遅くなります。新機能のサポートには数週間かかる場合があります。</system:String>
+    <system:String x:Key="Settings.Update.Channel.Tip" xml:space="preserve">MAA 安定版に対応した加工補充版のフルパッケージを DonutShinobu の GitHub Releases からのみ取得します。</system:String>
     <system:String x:Key="Settings.Update.CheckNow">ソフト更新</system:String>
     <system:String x:Key="Settings.Update.CoreVersion">Core バージョン</system:String>
     <system:String x:Key="Settings.Update.GitHub.Token">GitHub Token</system:String>
@@ -1955,13 +1954,11 @@ MAA は非インストール型のアプリケーションであり、レジス�
     <system:String x:Key="Settings.Update.GitHub.Token.Invalid">Token が無効です。入力が正しいか確認してください。</system:String>
     <system:String x:Key="Settings.Update.GitHub.Token.NeverExpires">Token は無期限です。</system:String>
     <system:String x:Key="Settings.Update.GitHub.Token.RemainingDays">Token の有効期限まで残り {0} 日です。</system:String>
-    <system:String x:Key="Settings.Update.GitHub.Token.Tip" xml:space="preserve">GitHub API への匿名アクセスはレート制限の対象です。未入力の場合、更新確認は MAA Team が提供します。
-独自の {key=Settings.Update.GitHub.Token} を入力して検証に成功すると、専用の枠が使えるほか、ソフトウェアとリソースの更新確認とダウンロードはどちらも GitHub が提供します。
-読み取り専用 Token の使用を推奨します。他の権限は不要です。</system:String>
+    <system:String x:Key="Settings.Update.GitHub.Token.Tip" xml:space="preserve">アプリの更新にトークンは不要です。読み取り専用トークンを指定すると API の利用上限が増え、GitHub からリソースを確認・取得できます。</system:String>
     <system:String x:Key="Settings.Update.LocalResourcePackageTooOld">リソースパッケージのバージョン（{0}）は現在のバージョン（{1}）と同じか古いため、インポートをスキップしました。</system:String>
     <system:String x:Key="Settings.Update.MaaVersion">Software バージョン</system:String>
     <system:String x:Key="Settings.Update.MirrorChyan.Cdk">{key=Settings.Update.Source.MirrorChyan} CDK</system:String>
-    <system:String x:Key="Settings.Update.MirrorChyan.Cdk.Tip" xml:space="preserve">{key=Settings.Update.Source.MirrorChyan} CDK を入力すると、ソフトウェアとリソースの自動更新が有効になり、ダウンロードは高速 CDN が優先され、より安定かつ高速になります。</system:String>
+    <system:String x:Key="Settings.Update.MirrorChyan.Cdk.Tip" xml:space="preserve">CDK を入力すると MirrorChyan からゲームリソースを更新できます。</system:String>
     <system:String x:Key="Settings.Update.MirrorChyan.CdkRemainingDays">CDK の有効期限は残り {0} 日です。</system:String>
     <system:String x:Key="Settings.Update.MirrorChyan.Checking">CDK を検証中……</system:String>
     <system:String x:Key="Settings.Update.MirrorChyan.ExpirationUnknown">CDK の有効期限を取得できませんでした。</system:String>
@@ -1986,30 +1983,14 @@ MAA は非インストール型のアプリケーションであり、レジス�
 2. 進行状況ウィンドウとコンソール出力の両方をオフにすると、更新中に UI のフィードバックが一切なくなり、停止や失敗の判断が困難になります。
 
 更新進行状況ウィンドウをオフにしてもよろしいですか？</system:String>
-    <system:String x:Key="Settings.Update.Source">更新ソース</system:String>
+    <system:String x:Key="Settings.Update.Source">リソース更新元</system:String>
     <system:String x:Key="Settings.Update.Source.Global">グローバルソース</system:String>
     <system:String x:Key="Settings.Update.Source.MirrorChyan">MirrorChyan</system:String>
-    <system:String x:Key="Settings.Update.Source.Tip" xml:space="preserve">
-🌏 {key=Settings.Update.Source.Global}を使用：
-    • 検証済みの GitHub Token がない場合、{key=Settings.Update.CheckNow}は MAA Team が更新を確認し、GitHub から更新パッケージをダウンロードします。{key=Settings.Update.ResourceUpdate}は {key=Settings.Update.Source.MirrorChyan} が無料で更新を確認し、設定の ｢{key=Settings.Update.ResourceUpdate}｣ をクリックすると GitHub から手動でダウンロードできます
-    • GitHub Token を入力して検証に成功すると、ソフトウェアとリソースの更新確認とダウンロードは、どちらも GitHub が提供します。
-
-🔑 {key=Settings.Update.Source.MirrorChyan}を使用：
-    • CDK を入力すると、ソフトウェアとリソースの自動更新が有効になります
-    • 高速 CDN を通じて {key=Settings.Update.Source.MirrorChyan} から優先的にダウンロード、より安定かつ高速
-
-📦 手動更新：
-    • {key=Settings.Update.CheckNow}：完全パッケージまたは OTA 更新パッケージをダウンロードしてアプリにドラッグすると、自動で解凍し古いファイルを整理します
-    • {key=Settings.Update.ResourceUpdate}：リソースパックをダウンロードし、resource フォルダに上書きしてください。増分データのため、元のフォルダを削除しないでください
-
-📄 更新内容：
-    • {key=Settings.Update.CheckNow}：UI や機能のアップデートを含みます。すべての画面変更や新機能は{key=Settings.Update.CheckNow}経由で提供されます
-    • {key=Settings.Update.ResourceUpdate}：自動戦闘用の新ステージ、ドロップ認識用アイコン、公募タグなどの素材データを含みます
-    • ナビホットパッチ：自動でトリガーされ、ホーム画面のヒントやイベントステージ入口を更新します。成功すると右上に ｢{key=VersionUpdate.Api.UpdateSuccess}｣ と表示されます
-</system:String>
+    <system:String x:Key="Settings.Update.Source.Tip" xml:space="preserve">ゲームリソースの更新元だけを変更します。</system:String>
     <system:String x:Key="Settings.Update.StartupCheck">起動時の更新チェック</system:String>
     <system:String x:Key="Settings.Update.Title">アップデート設定</system:String>
     <system:String x:Key="Settings.Update.UiVersion">UI バージョン</system:String>
+    <system:String x:Key="Settings.Update.WorkshopReleases">GitHub Releases</system:String>
     <system:String x:Key="TaskQueue.AdbReplacementTips">タスクが応答なしになる場合は、｢{key=Settings.Title} - {key=Settings.Connection.Title} - {key=Connection.ForcedReplaceAdb}｣、もしくは ADB Input タッチモード をチェックしてください（お勧めしない）。</system:String>
     <system:String x:Key="TaskQueue.AddTask">新しいタスクを追加</system:String>
     <system:String x:Key="TaskQueue.AdvancedSettings">高度な設定</system:String>

@@ -1935,14 +1935,13 @@ MAA는 비설치형 응용 프로그램으로, 삭제 시 레지스트리 항목
     <system:String x:Key="Settings.Update.AutoDownload.Tip" xml:space="preserve">체크 해제 시, 업데이트 감지 시 (수동으로 ｢{key=Settings.Update.CheckNow}｣ 실행 포함) 자동 다운로드가 중지되고 다운로드 링크가 포함된 시스템 알림만 표시됩니다. 링크에서 업데이트 패키지를 직접 다운로드한 후 MAA에 끌어다 놓아 수동으로 업데이트할 수 있습니다.
 시스템 알림이 꺼져 있는 경우 앱 내 알림으로 전환되지만, 앱 내 알림에는 조작 가능한 다운로드 버튼이 제공되지 않습니다.</system:String>
     <system:String x:Key="Settings.Update.AutoInstall">업데이트 패키지 자동 설치</system:String>
-    <system:String x:Key="Settings.Update.AutoInstall.Tip">새로운 버전이 확인되면 더 이상 묻지 않고, 작업이 없을 때 자동으로 업데이트하여 MAA를 다시 시작합니다</system:String>
+    <system:String x:Key="Settings.Update.AutoInstall.Tip">전체 패키지 다운로드를 승인하면 대기 중에 자동으로 설치한 후 재시작합니다.</system:String>
     <system:String x:Key="Settings.Update.BuildDateTime">빌드 날짜</system:String>
-    <system:String x:Key="Settings.Update.Channel">업데이트 채널</system:String>
+    <system:String x:Key="Settings.Update.Channel">앱 업데이트</system:String>
     <system:String x:Key="Settings.Update.Channel.Beta">베타 버전</system:String>
     <system:String x:Key="Settings.Update.Channel.Nightly">개발 버전</system:String>
     <system:String x:Key="Settings.Update.Channel.Stable">안정 버전</system:String>
-    <system:String x:Key="Settings.Update.Channel.Tip" xml:space="preserve">• {key=Settings.Update.Channel.Beta}: 새로운 기능 및 테마의 지원이 더 빨리 제공되지만, 몇 가지 버그가 있을 수 있습니다.
-• {key=Settings.Update.Channel.Stable}: 새로운 기능 및 테마의 지원이 느리게 제공되지만, 버그가 적습니다. 단, 새로운 기능이 지원되기까지 몇 주가 걸릴 수 있습니다.</system:String>
+    <system:String x:Key="Settings.Update.Channel.Tip" xml:space="preserve">MAA 안정판에 맞춘 가공 보충 버전의 전체 패키지만 DonutShinobu의 GitHub Releases에서 받습니다.</system:String>
     <system:String x:Key="Settings.Update.CheckNow">소프트웨어 업데이트</system:String>
     <system:String x:Key="Settings.Update.CoreVersion">Core 버전</system:String>
     <system:String x:Key="Settings.Update.GitHub.Token">GitHub Token</system:String>
@@ -1953,13 +1952,11 @@ MAA는 비설치형 응용 프로그램으로, 삭제 시 레지스트리 항목
     <system:String x:Key="Settings.Update.GitHub.Token.Invalid">Token이 유효하지 않습니다. 입력값이 올바른지 확인해 주세요.</system:String>
     <system:String x:Key="Settings.Update.GitHub.Token.NeverExpires">Token 만료 없음.</system:String>
     <system:String x:Key="Settings.Update.GitHub.Token.RemainingDays">Token 만료까지 {0}일 남았습니다.</system:String>
-    <system:String x:Key="Settings.Update.GitHub.Token.Tip" xml:space="preserve">GitHub API 익명 접근은 속도 제한 대상입니다. 입력하지 않으면 업데이트 확인은 MAA Team이 제공합니다.
-자신의 {key=Settings.Update.GitHub.Token}을(를) 입력하고 유효성 확인에 성공하면 별도 할당량을 사용하며, 소프트웨어와 리소스의 업데이트 확인 및 다운로드를 모두 GitHub에서 제공합니다.
-읽기 전용 Token 사용을 권장하며, 다른 권한은 필요하지 않습니다.</system:String>
+    <system:String x:Key="Settings.Update.GitHub.Token.Tip" xml:space="preserve">앱 업데이트에는 토큰이 필요 없습니다. 읽기 전용 토큰을 사용하면 API 한도가 늘어나며 GitHub에서 리소스를 확인하고 다운로드할 수 있습니다.</system:String>
     <system:String x:Key="Settings.Update.LocalResourcePackageTooOld">리소스 패키지 버전({0})이 현재 버전({1})보다 새롭지 않아 가져오기를 건너뛰었습니다.</system:String>
     <system:String x:Key="Settings.Update.MaaVersion">소프트웨어 버전</system:String>
     <system:String x:Key="Settings.Update.MirrorChyan.Cdk">{key=Settings.Update.Source.MirrorChyan} CDK</system:String>
-    <system:String x:Key="Settings.Update.MirrorChyan.Cdk.Tip" xml:space="preserve">{key=Settings.Update.Source.MirrorChyan} CDK를 입력하면 소프트웨어와 리소스 모두 자동 업데이트를 지원하며, 다운로드는 고속 CDN이 우선되어 더욱 안정적이고 빠릅니다.</system:String>
+    <system:String x:Key="Settings.Update.MirrorChyan.Cdk.Tip" xml:space="preserve">CDK를 입력하면 MirrorChyan에서 게임 리소스를 업데이트합니다.</system:String>
     <system:String x:Key="Settings.Update.MirrorChyan.CdkRemainingDays">CDK 만료까지 {0}일 남았습니다.</system:String>
     <system:String x:Key="Settings.Update.MirrorChyan.Checking">CDK 확인 중…</system:String>
     <system:String x:Key="Settings.Update.MirrorChyan.ExpirationUnknown">CDK 만료 날짜를 가져오지 못했습니다.</system:String>
@@ -1984,30 +1981,14 @@ MAA는 비설치형 응용 프로그램으로, 삭제 시 레지스트리 항목
 2. 진행 창과 콘솔 출력을 모두 끄면 업데이트 중에 UI 피드백이 전혀 표시되지 않아 중단 또는 실패 여부를 판단하기 어렵습니다.
 
 업데이트 진행 창을 끄시겠습니까?</system:String>
-    <system:String x:Key="Settings.Update.Source">업데이트 소스</system:String>
+    <system:String x:Key="Settings.Update.Source">리소스 업데이트 출처</system:String>
     <system:String x:Key="Settings.Update.Source.Global">글로벌 소스</system:String>
     <system:String x:Key="Settings.Update.Source.MirrorChyan">MirrorChyan</system:String>
-    <system:String x:Key="Settings.Update.Source.Tip" xml:space="preserve">
-🌏 {key=Settings.Update.Source.Global} 사용:
-    • 확인된 GitHub Token이 없으면 {key=Settings.Update.CheckNow}는 MAA Team에서 업데이트를 확인하고 GitHub에서 업데이트 패키지를 다운로드합니다. {key=Settings.Update.ResourceUpdate}는 {key=Settings.Update.Source.MirrorChyan}에서 무료로 업데이트를 확인하며, 설정의 "{key=Settings.Update.ResourceUpdate}"를 클릭하여 GitHub에서 수동으로 다운로드할 수 있습니다
-    • GitHub Token을 입력하고 유효성 확인에 성공하면 소프트웨어와 리소스의 업데이트 확인 및 다운로드를 모두 GitHub에서 제공합니다.
-
-🔑 {key=Settings.Update.Source.MirrorChyan} 사용:
-    • CDK 입력 시, 소프트웨어와 리소스 모두 자동 업데이트를 지원합니다
-    • {key=Settings.Update.Source.MirrorChyan}의 고속 CDN을 통해 우선 다운로드되어 더욱 안정적이고 빠릅니다
-
-📦 수동 업데이트:
-    • {key=Settings.Update.CheckNow}: 전체 패키지 또는 OTA 업데이트 패키지를 다운로드한 뒤 앱으로 드래그하면, 앱이 자동으로 압축을 풀고 오래된 파일을 정리합니다
-    • {key=Settings.Update.ResourceUpdate}: 리소스 패키지를 다운로드한 후 resource 폴더에 덮어쓰기하세요. 증분 방식으로 제공되므로 기존 폴더를 삭제하지 마세요. 리소스가 손상될 수 있습니다
-
-📄 업데이트 설명:
-    • {key=Settings.Update.CheckNow}: UI 및 기능 업데이트가 포함됩니다. UI 변경 및 새로운 기능은 모두 {key=Settings.Update.CheckNow}를 통해 제공됩니다
-    • {key=Settings.Update.ResourceUpdate}: 자동 전투용 신규 스테이지, 드롭 아이콘, 공개모집 태그 등의 리소스 데이터가 포함됩니다
-    • 내비 핫픽스: 자동으로 실행되어 메인 화면 하단의 안내 및 이벤트 스테이지 입구를 업데이트합니다. 성공 시 우측 상단에 ｢{key=VersionUpdate.Api.UpdateSuccess}｣ 메시지가 표시됩니다
-</system:String>
+    <system:String x:Key="Settings.Update.Source.Tip" xml:space="preserve">게임 리소스 다운로드 위치만 변경합니다.</system:String>
     <system:String x:Key="Settings.Update.StartupCheck">시작 시 업데이트 확인</system:String>
     <system:String x:Key="Settings.Update.Title">업데이트</system:String>
     <system:String x:Key="Settings.Update.UiVersion">UI 버전</system:String>
+    <system:String x:Key="Settings.Update.WorkshopReleases">GitHub Releases</system:String>
     <system:String x:Key="TaskQueue.AdbReplacementTips">작업이 전혀 반응하지 않을 경우, ｢{key=Settings.Title} - {key=Settings.Connection.Title} - {key=Connection.ForcedReplaceAdb}｣를 사용하거나, 터치 모드에서 ADB Input(권장하지 않음)을 선택해 보세요.</system:String>
     <system:String x:Key="TaskQueue.AddTask">새 작업 추가</system:String>
     <system:String x:Key="TaskQueue.AdvancedSettings">고급 설정</system:String>

@@ -1934,14 +1934,13 @@ DEBUG 目錄下儲存的圖片有數量限制，超出後會自動清理舊圖�
     <system:String x:Key="Settings.Update.AutoDownload.Tip" xml:space="preserve">取消勾選後，偵測到新版本時（包含手動觸發 ｢{key=Settings.Update.CheckNow}｣）將不再自動下載，僅透過系統通知提示並附上下載連結，可自行下載更新檔案後拖入 MAA 完成更新。
 若系統通知已關閉，則改為軟體內通知，但軟體內通知不提供可互動的下載按鈕。</system:String>
     <system:String x:Key="Settings.Update.AutoInstall">自動安裝更新檔案</system:String>
-    <system:String x:Key="Settings.Update.AutoInstall.Tip">偵測到新版本後不再彈出視窗詢問，將在任務空閒時自動更新並重新啟動 MAA</system:String>
+    <system:String x:Key="Settings.Update.AutoInstall.Tip">確認下載完整套件後，MAA 會在任務閒置時自動安裝並重新啟動。</system:String>
     <system:String x:Key="Settings.Update.BuildDateTime">編譯日期</system:String>
-    <system:String x:Key="Settings.Update.Channel">更新通道</system:String>
+    <system:String x:Key="Settings.Update.Channel">程式更新</system:String>
     <system:String x:Key="Settings.Update.Channel.Beta">公測版</system:String>
     <system:String x:Key="Settings.Update.Channel.Nightly">內測版</system:String>
     <system:String x:Key="Settings.Update.Channel.Stable">穩定版</system:String>
-    <system:String x:Key="Settings.Update.Channel.Tip" xml:space="preserve">• {key=Settings.Update.Channel.Beta}: 可能存在少量 Bug，新功能新主題支援更快。
-• {key=Settings.Update.Channel.Stable}: Bug 更少，新功能新主題支援更慢。新功能可能需要數週後才會支援。</system:String>
+    <system:String x:Key="Settings.Update.Channel.Tip" xml:space="preserve">僅從 DonutShinobu 的 GitHub Releases 下載合成補庫版完整套件，跟隨 MAA 正式版。</system:String>
     <system:String x:Key="Settings.Update.CheckNow">軟體更新</system:String>
     <system:String x:Key="Settings.Update.CoreVersion">Core 版本</system:String>
     <system:String x:Key="Settings.Update.GitHub.Token">GitHub Token</system:String>
@@ -1952,13 +1951,11 @@ DEBUG 目錄下儲存的圖片有數量限制，超出後會自動清理舊圖�
     <system:String x:Key="Settings.Update.GitHub.Token.Invalid">Token 無效，請檢查輸入是否正確。</system:String>
     <system:String x:Key="Settings.Update.GitHub.Token.NeverExpires">Token 永不過期。</system:String>
     <system:String x:Key="Settings.Update.GitHub.Token.RemainingDays">Token 還剩 {0} 天到期。</system:String>
-    <system:String x:Key="Settings.Update.GitHub.Token.Tip" xml:space="preserve">GitHub API 匿名存取有速率限制；不填寫時更新偵測由 MAA Team 提供。
-填寫並驗證自己的 {key=Settings.Update.GitHub.Token} 後使用獨立配額，軟體與資源的更新檢查與下載皆由 GitHub 提供。
-建議使用唯讀 Token，無需授予其他權限。</system:String>
+    <system:String x:Key="Settings.Update.GitHub.Token.Tip" xml:space="preserve">無需 Token 即可檢查程式更新。填入唯讀 Token 可提高 GitHub API 額度，並從 GitHub 檢查及下載資源。</system:String>
     <system:String x:Key="Settings.Update.LocalResourcePackageTooOld">資源檔案版本（{0}）小於等於目前版本（{1}），已跳過匯入。</system:String>
     <system:String x:Key="Settings.Update.MaaVersion">軟體版本</system:String>
     <system:String x:Key="Settings.Update.MirrorChyan.Cdk">{key=Settings.Update.Source.MirrorChyan} CDK</system:String>
-    <system:String x:Key="Settings.Update.MirrorChyan.Cdk.Tip" xml:space="preserve">填寫 {key=Settings.Update.Source.MirrorChyan} CDK 後，支援軟體與資源的自動更新，下載優先走高速 CDN，更穩定快速。</system:String>
+    <system:String x:Key="Settings.Update.MirrorChyan.Cdk.Tip" xml:space="preserve">填入 CDK 即可透過 Mirror 醬更新遊戲資源。</system:String>
     <system:String x:Key="Settings.Update.MirrorChyan.CdkRemainingDays">CDK 還剩 {0} 天到期。</system:String>
     <system:String x:Key="Settings.Update.MirrorChyan.Checking">正在驗證 CDK……</system:String>
     <system:String x:Key="Settings.Update.MirrorChyan.ExpirationUnknown">未取得 CDK 到期時間。</system:String>
@@ -1983,30 +1980,14 @@ DEBUG 目錄下儲存的圖片有數量限制，超出後會自動清理舊圖�
 2. 若同時關閉了進度視窗和主控台輸出，更新過程將完全無介面提示，難以判斷是否卡住或失敗。
 
 確定要關閉更新進度視窗嗎？</system:String>
-    <system:String x:Key="Settings.Update.Source">更新來源</system:String>
+    <system:String x:Key="Settings.Update.Source">資源更新來源</system:String>
     <system:String x:Key="Settings.Update.Source.Global">全域來源</system:String>
     <system:String x:Key="Settings.Update.Source.MirrorChyan">MirrorChyan</system:String>
-    <system:String x:Key="Settings.Update.Source.Tip" xml:space="preserve">
-🌏 使用 {key=Settings.Update.Source.Global}：
-    • 未啟用 GitHub Token 時，{key=Settings.Update.CheckNow}由 MAA Team 提供更新偵測，從 GitHub 下載更新檔案；{key=Settings.Update.ResourceUpdate}由 {key=Settings.Update.Source.MirrorChyan} 提供免費的更新偵測，可手動在設定中點擊 ｢{key=Settings.Update.ResourceUpdate}｣ 從 GitHub 下載
-    • 填寫並驗證 GitHub Token 後，軟體與資源的更新檢查與下載皆由 GitHub 提供。
-
-🔑 使用 {key=Settings.Update.Source.MirrorChyan}：
-    • 填寫 CDK 後，支援軟體與資源的自動更新
-    • 優先透過 {key=Settings.Update.Source.MirrorChyan} 高速 CDN 下載，更穩定快速
-
-📦 手動更新：
-    • {key=Settings.Update.CheckNow}：下載完整檔案或 OTA 更新檔案後拖入應用程式，程式會自動解壓縮並清理舊檔案
-    • {key=Settings.Update.ResourceUpdate}：下載資源檔案後覆蓋 resource 資料夾。資源為增量內容，請勿刪除原資料夾，否則會資源損壞
-
-📄 更新說明：
-    • {key=Settings.Update.CheckNow}：包含介面與功能更新。介面改動、新功能需透過 {key=Settings.Update.CheckNow} 取得
-    • {key=Settings.Update.ResourceUpdate}：包含自動作戰新關卡、掉落辨識圖示、公招幹員標籤等素材資料
-    • 導航熱更新：自動觸發，用於更新主介面提示與活動關卡入口。成功後右上角會顯示 ｢{key=VersionUpdate.Api.UpdateSuccess}｣
-</system:String>
+    <system:String x:Key="Settings.Update.Source.Tip" xml:space="preserve">僅影響遊戲資源，切換後仍從本儲存庫更新程式。</system:String>
     <system:String x:Key="Settings.Update.StartupCheck">啟動時檢查更新</system:String>
     <system:String x:Key="Settings.Update.Title">更新設定</system:String>
     <system:String x:Key="Settings.Update.UiVersion">UI 版本</system:String>
+    <system:String x:Key="Settings.Update.WorkshopReleases">GitHub Releases</system:String>
     <system:String x:Key="TaskQueue.AdbReplacementTips">如果任務完全沒有反應，請使用 ｢{key=Settings.Title} - {key=Settings.Connection.Title} - {key=Connection.ForcedReplaceAdb}｣，或觸控模式選擇 ADB Input（不推薦）。</system:String>
     <system:String x:Key="TaskQueue.AddTask">新增任務</system:String>
     <system:String x:Key="TaskQueue.AdvancedSettings">進階設定</system:String>

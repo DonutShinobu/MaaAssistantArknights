@@ -27,6 +27,10 @@ public static class MaaUrls
 
     public const string GitHubApi = "https://api.github.com";
 
+    public const string WorkshopRepository = "DonutShinobu/MaaAssistantArknights";
+
+    public const string WorkshopReleases = "https://github.com/" + WorkshopRepository + "/releases";
+
     public const string GitHubTokenSettings = "https://github.com/settings/tokens/new?description=MAA%20Update";
 
     public const string ResourceRepository = "https://github.com/MaaAssistantArknights/MaaResource";

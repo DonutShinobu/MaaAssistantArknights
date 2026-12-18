@@ -1934,14 +1934,13 @@ If you choose ｢{key=Common.ManualRestart}｣ and start MAA manually later, ｢
     <system:String x:Key="Settings.Update.AutoDownload.Tip" xml:space="preserve">When disabled, detected updates (including manually triggered ｢{key=Settings.Update.CheckNow}｣) will no longer download automatically. Instead, a system notification with a download link will be shown, allowing you to download the package and drag it into MAA manually.
 If system notifications are turned off, an in-app notification will be used instead, though it does not provide an interactive download button.</system:String>
     <system:String x:Key="Settings.Update.AutoInstall">Auto Install Update</system:String>
-    <system:String x:Key="Settings.Update.AutoInstall.Tip">No longer shows a confirmation dialog when a new version is detected; MAA will update and restart automatically when tasks are idle</system:String>
+    <system:String x:Key="Settings.Update.AutoInstall.Tip">After you confirm the full download, MAA will install it and restart when idle.</system:String>
     <system:String x:Key="Settings.Update.BuildDateTime">Build Date</system:String>
-    <system:String x:Key="Settings.Update.Channel">Update Channel</system:String>
+    <system:String x:Key="Settings.Update.Channel">App updates</system:String>
     <system:String x:Key="Settings.Update.Channel.Beta">Beta Release</system:String>
     <system:String x:Key="Settings.Update.Channel.Nightly">Nightly Release</system:String>
     <system:String x:Key="Settings.Update.Channel.Stable">Stable Release</system:String>
-    <system:String x:Key="Settings.Update.Channel.Tip" xml:space="preserve">• {key=Settings.Update.Channel.Beta}: May contain some minor bugs, but new features and themes are supported sooner
-    • {key=Settings.Update.Channel.Stable}: Contains fewer bugs, but new features and themes are supported later. New features may take several weeks to become available</system:String>
+    <system:String x:Key="Settings.Update.Channel.Tip" xml:space="preserve">Workshop builds follow stable MAA releases. Full packages come exclusively from DonutShinobu on GitHub.</system:String>
     <system:String x:Key="Settings.Update.CheckNow">Software update</system:String>
     <system:String x:Key="Settings.Update.CoreVersion">Core Version</system:String>
     <system:String x:Key="Settings.Update.GitHub.Token">GitHub Token</system:String>
@@ -1952,13 +1951,11 @@ If system notifications are turned off, an in-app notification will be used inst
     <system:String x:Key="Settings.Update.GitHub.Token.Invalid">The token is invalid. Please check if the input is correct.</system:String>
     <system:String x:Key="Settings.Update.GitHub.Token.NeverExpires">Token never expires.</system:String>
     <system:String x:Key="Settings.Update.GitHub.Token.RemainingDays">Token expires in {0} days.</system:String>
-    <system:String x:Key="Settings.Update.GitHub.Token.Tip" xml:space="preserve">Anonymous access to the GitHub API is rate-limited; without a token, update checks are provided by the MAA Team.
-After entering and validating your own {key=Settings.Update.GitHub.Token}, you get a dedicated quota, and both software and resource update checks and downloads are provided by GitHub.
-A read-only token is recommended; no other permissions are required.</system:String>
+    <system:String x:Key="Settings.Update.GitHub.Token.Tip" xml:space="preserve">App updates work without a token. A read-only token raises the GitHub API limit and enables resource checks and downloads from GitHub.</system:String>
     <system:String x:Key="Settings.Update.LocalResourcePackageTooOld">Resource package version ({0}) is not newer than the current version ({1}). Import skipped.</system:String>
     <system:String x:Key="Settings.Update.MaaVersion">Software Version</system:String>
     <system:String x:Key="Settings.Update.MirrorChyan.Cdk">{key=Settings.Update.Source.MirrorChyan} CDK</system:String>
-    <system:String x:Key="Settings.Update.MirrorChyan.Cdk.Tip" xml:space="preserve">After entering a {key=Settings.Update.Source.MirrorChyan} CDK, automatic updates for both software and resources are enabled, with downloads prioritized via the high-speed CDN for greater stability and speed.</system:String>
+    <system:String x:Key="Settings.Update.MirrorChyan.Cdk.Tip" xml:space="preserve">Enter a CDK to update game resources through MirrorChyan.</system:String>
     <system:String x:Key="Settings.Update.MirrorChyan.CdkRemainingDays">CDK expires in {0} days.</system:String>
     <system:String x:Key="Settings.Update.MirrorChyan.Checking">Validating CDK…</system:String>
     <system:String x:Key="Settings.Update.MirrorChyan.ExpirationUnknown">CDK expiration date is unavailable.</system:String>
@@ -1983,30 +1980,14 @@ Please note:
 2. If both the progress window and console output are disabled, the update will run with no UI feedback at all, making it hard to tell if it is stuck or has failed.
 
 Are you sure you want to disable the update progress window?</system:String>
-    <system:String x:Key="Settings.Update.Source">Update Source</system:String>
+    <system:String x:Key="Settings.Update.Source">Resource source</system:String>
     <system:String x:Key="Settings.Update.Source.Global">Global Source</system:String>
     <system:String x:Key="Settings.Update.Source.MirrorChyan">MirrorChyan</system:String>
-    <system:String x:Key="Settings.Update.Source.Tip" xml:space="preserve">
-🌏 Using {key=Settings.Update.Source.Global}:
-    • Without a validated GitHub Token, {key=Settings.Update.CheckNow} checks are provided by the MAA Team, with update packages downloaded from GitHub; {key=Settings.Update.ResourceUpdate} checks are provided free by {key=Settings.Update.Source.MirrorChyan}, and you can click "{key=Settings.Update.ResourceUpdate}" in Settings to download from GitHub manually
-    • After entering and validating a GitHub Token, both software and resource update checks and downloads are provided by GitHub.
-
-🔑 Using {key=Settings.Update.Source.MirrorChyan}:
-    • After entering a CDK, automatic updates for both software and resources are enabled
-    • Downloads are prioritized via the high-speed {key=Settings.Update.Source.MirrorChyan} CDN for greater stability and speed
-
-📦 Manual Update:
-    • {key=Settings.Update.CheckNow}: Download a full package or OTA update package and drag it into the app. The app will automatically extract it and clean up old files
-    • {key=Settings.Update.ResourceUpdate}: Download the resource package and overwrite the `resource` folder. The package is incremental; do not delete the original folder, or errors may occur
-
-📄 Update Notes:
-    • {key=Settings.Update.CheckNow}: Includes UI and feature updates. All interface changes and new features are delivered via {key=Settings.Update.CheckNow}
-    • {key=Settings.Update.ResourceUpdate}: Includes new stage maps for Auto Battle, drop item icons for recognition, recruitment tags for operator recognition, and other resource data
-    • Navigation Hotfix: Triggered automatically to update main screen prompts and event stage entries. A success message “{key=VersionUpdate.Api.UpdateSuccess}” will appear in the top right corner
-</system:String>
+    <system:String x:Key="Settings.Update.Source.Tip" xml:space="preserve">This setting only changes where game resources are downloaded.</system:String>
     <system:String x:Key="Settings.Update.StartupCheck">Startup Update Check</system:String>
     <system:String x:Key="Settings.Update.Title">Update</system:String>
     <system:String x:Key="Settings.Update.UiVersion">UI Version</system:String>
+    <system:String x:Key="Settings.Update.WorkshopReleases">GitHub Releases</system:String>
     <system:String x:Key="TaskQueue.AdbReplacementTips">If nothing happens or appears stuck, please go to ｢{key=Settings.Title} - {key=Settings.Connection.Title} - {key=Connection.ForcedReplaceAdb}｣, or turn on ADB Input (Deprecated).</system:String>
     <system:String x:Key="TaskQueue.AddTask">Add New Task</system:String>
     <system:String x:Key="TaskQueue.AdvancedSettings">Advanced</system:String>

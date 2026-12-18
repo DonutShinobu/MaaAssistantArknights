@@ -564,12 +564,6 @@ public class VersionUpdateSettingsUserControlModel : PropertyChangedBase
             return;
         }
 
-        if (SettingsViewModel.VersionUpdateSettings.UpdateSource == UpdateSource.MirrorChyan && string.IsNullOrEmpty(SettingsViewModel.VersionUpdateSettings.MirrorChyanCdk))
-        {
-            ToastNotification.ShowDirect(LocalizationHelper.GetString("Settings.Update.MirrorChyan.SelectedButNoCdk"));
-            return;
-        }
-
         var ret = await Instances.VersionUpdateDialogViewModel.CheckAndDownloadVersionUpdate();
 
         var toastMessage = ret switch {
@@ -587,7 +581,7 @@ public class VersionUpdateSettingsUserControlModel : PropertyChangedBase
             _ => string.Empty,
         };
 
-        if (toastMessage != string.Empty && !CurrentUpdateCredential.HasError)
+        if (toastMessage != string.Empty && !GitHubCredential.HasError)
         {
             ToastNotification.ShowDirect(toastMessage);
         }
