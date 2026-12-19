@@ -258,6 +258,43 @@ private:
         return std::nullopt;
     }
 
+    // 模拟器可能卡在列表淡入的中间帧。看清分类名后才点击，等标签高亮再继续。
+    // 每个标签最多点一次，已经选中时直接复用。只重读画面，不在转场时盲点。
+    bool select_recipe_tab(int y)
+    {
+        const Rect roi { 95, y - 26, 118, 52 };
+        const auto label = y == 130 ? "基建材料" : "精英材料";
+        bool clicked = false;
+        for (int attempt = 0; attempt < 16 && !need_exit(); ++attempt) {
+            const auto img = ctrler()->get_image();
+            if (!workshop(img) && read(img, roi) == label) {
+                cv::Mat light;
+                cv::inRange(
+                    img(cv::Rect(roi.x, roi.y, roi.width, roi.height)),
+                    cv::Scalar(195, 195, 195),
+                    cv::Scalar(255, 255, 255),
+                    light);
+                // 选中时为浅底深字，未选中时为深底浅字。
+                if (cv::countNonZero(light) > roi.width * roi.height / 3) {
+                    LogInfo << "Restock category" << y << label << "attempt" << attempt;
+                    return true;
+                }
+                if (!clicked) {
+                    if (need_exit() || !ctrler()->click(Point(136, y)) || !sleep(400)) {
+                        return false;
+                    }
+                    clicked = true;
+                    continue;
+                }
+            }
+            if (!sleep(250)) {
+                return false;
+            }
+        }
+        LogWarn << "Restock category not ready" << y << "clicked" << clicked;
+        return false;
+    }
+
     bool choose_recipe(const std::string& id)
     {
         auto img = ctrler()->get_image();
@@ -267,16 +304,13 @@ private:
         if (recipe_id == id && match_item(img, id, true)) {
             return true;
         }
-        if (!ctrler()->click(Point(610, 476)) || !sleep(650)) {
+        if (!ctrler()->click(Point(610, 476)) || !sleep(500)) {
             return false;
         }
         // 切换到另一组再切回，将配方滚动条复位。只在列表有分类文字时发出点击。
         const bool carbon = id == Carbon;
         for (const int y : { carbon ? 221 : 130, carbon ? 130 : 221 }) {
-            img = ctrler()->get_image();
-            const auto tab = read(img, { 95, y - 26, 118, 52 });
-            LogInfo << "Restock category" << y << tab;
-            if (need_exit() || !tab.ends_with("材料") || !ctrler()->click(Point(136, y)) || !sleep(490)) {
+            if (!select_recipe_tab(y)) {
                 return false;
             }
         }
@@ -310,19 +344,23 @@ private:
                         continue;
                     }
                     const Point center(item->x + item->width / 2, item->y + item->height / 2);
-                    if (need_exit() || !ctrler()->click(center) || !sleep(900)) {
+                    if (need_exit() || !ctrler()->click(center) || !sleep(700)) {
                         return false;
                     }
-                    img = ctrler()->get_image();
-                    if (workshop(img)) {
-                        break;
+                    // 返回加工站也可能有延迟。先等界面切换，再核对目标配方。
+                    for (int frame = 0; frame < 12 && !need_exit(); ++frame) {
+                        img = ctrler()->get_image();
+                        if (workshop(img) && match_item(img, id, true)) {
+                            recipe_id = id;
+                            return true;
+                        }
+                        if (!sleep(250)) {
+                            return false;
+                        }
                     }
-                }
-                if (!workshop(img) || !match_item(img, id, true)) {
                     return false;
                 }
-                recipe_id = id;
-                return true;
+                return false;
             }
             if (!ctrler()->swipe(Point(667, 610), Point(667, 255), 705) || !sleep(830)) {
                 break;
@@ -361,8 +399,17 @@ private:
         if (!sleep(230)) {
             return false;
         }
-        img = ctrler()->get_image();
-        return workshop(img) && read(img, { 985, 327, 245, 82 }, true) == std::to_string(units);
+        // 份数可能晚于触摸事件更新。只等目标数字出现，不补点加号。
+        for (int frame = 0; frame < 6 && !need_exit(); ++frame) {
+            img = ctrler()->get_image();
+            if (workshop(img) && read(img, { 985, 327, 245, 82 }, true) == std::to_string(units)) {
+                return true;
+            }
+            if (!sleep(200)) {
+                return false;
+            }
+        }
+        return false;
     }
 
     // 0 表示库存不足。无法核实游戏界面时返回空值，本轮停止加工。
