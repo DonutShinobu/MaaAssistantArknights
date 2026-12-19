@@ -122,20 +122,19 @@ private:
     int legacy_lmd_floor = 0;
     int finished = 0;
     bool final_scan_done = false;
-    int cursor = 0;
     std::string current;
     int current_mood = -1;
     std::string recipe_id;
     int karma = -1;
 
-    void report(const std::string& state, const std::string& id = {}, const std::string& name = {})
+    void report(const std::string& state, const std::string& id = {}, const std::string& name = {}, int batch = 1)
     {
-        LogInfo << "WorkshopRestock" << state << id << name << finished << "karma" << karma;
+        LogInfo << "WorkshopRestock" << state << id << name << finished << "karma" << karma << "batch" << batch;
         auto info = basic_info_with_what("WorkshopRestock");
         info["details"] =
-            json::object { { "state", state },      { "id", id },          { "material", ItemData.get_item_name(id) },
-                           { "operator", name },    { "count", finished }, { "karma", karma },
-                           { "mood", current_mood } };
+            json::object { { "state", state },       { "id", id },          { "material", ItemData.get_item_name(id) },
+                           { "operator", name },     { "count", finished }, { "karma", karma },
+                           { "mood", current_mood }, { "batch", batch } };
         callback(AsstMsg::SubTaskExtraInfo, info);
     }
 
@@ -239,6 +238,26 @@ private:
         return std::nullopt;
     }
 
+    // 只有 ｢序列｣ 为当前排序且箭头方向明确时才翻转。其他排序沿用原来的逐页查找。
+    static std::optional<bool> reverse_sequence(const cv::Mat& img)
+    {
+        cv::Mat arrow;
+        cv::inRange(img(cv::Rect(1028, 45, 33, 17)), cv::Scalar(165, 100, 0), cv::Scalar(255, 232, 90), arrow);
+        const int pixels = cv::countNonZero(arrow);
+        if (pixels < 30 || pixels > 100) {
+            return std::nullopt;
+        }
+        const int top = cv::countNonZero(arrow(cv::Rect(12, 0, 9, 6)));
+        const int bottom = cv::countNonZero(arrow(cv::Rect(12, 9, 9, 6)));
+        if (top >= 9 && bottom <= 3) {
+            return false;
+        }
+        if (bottom >= 9 && top <= 3) {
+            return true;
+        }
+        return std::nullopt;
+    }
+
     bool choose_recipe(const std::string& id)
     {
         auto img = ctrler()->get_image();
@@ -263,6 +282,19 @@ private:
         }
         for (int page = 0; page < 12 && !need_exit(); ++page) {
             img = ctrler()->get_image();
+            if (workshop(img)) {
+                return false;
+            }
+            if (page == 0) {
+                // 垫刀时从低阶配方开始找，碳和常规加工仍从默认方向开始。
+                const bool reverse = current == Deer && !carbon && plan.recipes.at(id).rarity <= 2;
+                if (const auto direction = reverse_sequence(img); direction && *direction != reverse) {
+                    if (need_exit() || !ctrler()->click(Point(1044, 40)) || !sleep(490)) {
+                        return false;
+                    }
+                    img = ctrler()->get_image();
+                }
+            }
             if (match_item(img, id, false)) {
                 // 滚动末端可能回弹，等待稳定后重新定位。配方卡片只点图标中心。
                 for (int attempt = 0; attempt < 3 && !need_exit(); ++attempt) {
@@ -292,7 +324,7 @@ private:
                 recipe_id = id;
                 return true;
             }
-            if (carbon || !ctrler()->swipe(Point(667, 610), Point(667, 255), 705) || !sleep(830)) {
+            if (!ctrler()->swipe(Point(667, 610), Point(667, 255), 705) || !sleep(830)) {
                 break;
             }
         }
@@ -301,11 +333,84 @@ private:
 
     static bool one_unit(const cv::Mat& img)
     {
-        // 单件加工。黄字份数 1，在把任何点击交给确认按钮前校验。
+        // 单件时额外检查黄字 1 的宽度。多件还须核对原料用量和总心情。
         cv::Mat yellow;
         cv::inRange(img(cv::Rect(985, 327, 245, 82)), cv::Scalar(0, 165, 190), cv::Scalar(95, 255, 255), yellow);
         const auto bounds = cv::boundingRect(yellow);
         return bounds.height >= 45 && bounds.height <= 60 && bounds.width >= 14 && bounds.width <= 29;
+    }
+
+    bool set_batch(cv::Mat& img, int units)
+    {
+        if (units < 2 || units > MaxMood || !one_unit(img)) {
+            return false;
+        }
+        Matcher plus(img);
+        plus.set_task_info("MiniGame@MaterialSynthesis@Increase");
+        const auto button = plus.analyze();
+        if (!button) {
+            return false;
+        }
+        const auto& rect = button->rect;
+        const Point center(rect.x + rect.width / 2, rect.y + rect.height / 2);
+        for (int i = 1; i < units; ++i) {
+            if (need_exit() || !ctrler()->click(center) || !sleep(180)) {
+                return false;
+            }
+        }
+        if (!sleep(230)) {
+            return false;
+        }
+        img = ctrler()->get_image();
+        return workshop(img) && read(img, { 985, 327, 245, 82 }, true) == std::to_string(units);
+    }
+
+    // 0 表示库存不足。无法核实游戏界面时返回空值，本轮停止加工。
+    std::optional<int> prepare_filler(cv::Mat& img, const std::string& id, int cost, int requested)
+    {
+        const bool carbon = id == Carbon;
+        const int capacity = filler_capacity(karma, current_mood, cost);
+        if (current != Deer || capacity == 0 || (!carbon && plan.recipes.at(id).inputs.size() != 1)) {
+            return std::nullopt;
+        }
+        const auto unchanged = [&, before = karma, mood = current_mood]() {
+            return workshop(img) && match_item(img, id, true) && read_operator(img, std::string(Deer)) &&
+                   karma == before && current_mood == mood;
+        };
+        // 如果上一批仍保留份数，只在确认加工页和减少按钮后重置为最少。
+        if (!one_unit(img)) {
+            Matcher minus(img);
+            minus.set_task_info("MiniGame@MaterialSynthesis@Decrease");
+            if (!minus.analyze() || need_exit() || !ctrler()->click(Point(1209, 478)) || !sleep(450)) {
+                return std::nullopt;
+            }
+            img = ctrler()->get_image();
+            if (!unchanged() || !one_unit(img)) {
+                return std::nullopt;
+            }
+        }
+
+        const auto input = carbon ? std::pair<std::string, int> { "3112", 3 }
+                                  : std::pair<std::string, int>(*plan.recipes.at(id).inputs.begin());
+        const Rect ingredient { 540, 292, 143, 33 };
+        const int actual = fraction(img, ingredient, input.second);
+        if (actual < 0) {
+            return std::nullopt;
+        }
+        // 碳不在仓库识别的精英材料页，直接采用加工站数量。
+        const int available = ingredient_capacity(
+            carbon ? actual : count(stock, input.first),
+            actual,
+            plan.reserve(input.first),
+            input.second);
+        const int units = std::min({ requested, capacity, available });
+        if (units <= 1) {
+            return units;
+        }
+        if (!set_batch(img, units) || !unchanged() || fraction(img, ingredient, input.second * units) != actual) {
+            return std::nullopt;
+        }
+        return units;
     }
 
     enum class Result
@@ -315,13 +420,14 @@ private:
         Failed
     };
 
-    Result craft(const std::string& id, bool filler)
+    Result craft(const std::string& id, bool filler, int requested = 1)
     {
         const bool carbon = id == Carbon;
         const int rank = carbon ? 2 : plan.recipes.at(id).rarity;
         const int cost = 1 << (rank - 1);
         const int lmd = carbon ? 0 : rank * 100;
-        if ((!carbon && !plan.can_consume(stock, id)) || count(stock, "4001") - lmd < legacy_lmd_floor) {
+        const int money = count(stock, "4001") - legacy_lmd_floor;
+        if ((!carbon && !plan.can_consume(stock, id)) || money < lmd) {
             return Result::Unavailable;
         }
         const int before = karma;
@@ -329,38 +435,44 @@ private:
             report("RecipeError", id, current);
             return Result::Failed;
         }
-        const auto img = ctrler()->get_image();
+        auto img = ctrler()->get_image();
         const auto name = current;
         if (!workshop(img) || !match_item(img, id, true) || !read_operator(img, name) ||
-            (name == Deer && (before != karma || (filler ? !safe_filler(karma, cost) : karma < 36 || rank != 3)))) {
-            report("Guard", id, name);
-            return Result::Failed;
-        }
-        if (filler) {
-            const auto input = carbon ? std::pair<std::string, int> { "3112", 3 }
-                                      : std::pair<std::string, int>(*plan.recipes.at(id).inputs.begin());
-            const int actual = fraction(img, { 540, 292, 143, 33 }, input.second);
-            if (actual < 0) {
-                report("Guard", id, name);
-                return Result::Failed;
-            }
-            if (actual - input.second < (carbon ? 0 : plan.reserve(input.first))) {
-                return Result::Unavailable;
-            }
-        }
-        const auto shown = read(img, { 1138, 208, 71, 37 }, true);
-        const int expected = cost + (name == "年" ? 2 : 0);
-        LogInfo << "Restock expected mood cost" << expected << "shown" << shown;
-        Matcher button(img);
-        button.set_task_info("MiniGame@MaterialSynthesis@Start");
-        const auto start = button.analyze();
-        if (!start || current_mood < expected || !one_unit(img) ||
-            ((name == Deer || name == "年") && shown != std::to_string(expected))) {
+            (name == Deer && (before != karma || (!filler && (karma < KarmaTarget || rank != 3))))) {
             report("Guard", id, name);
             return Result::Failed;
         }
         const int mood_before = current_mood;
-        report("Craft", id, name);
+        int units = 1;
+        if (filler) {
+            if (lmd > 0) {
+                requested = std::min(requested, money / lmd);
+            }
+            if (legacy_limit > 0) {
+                requested = std::min(requested, legacy_limit - finished);
+            }
+            const auto batch = prepare_filler(img, id, cost, requested);
+            if (!batch) {
+                report("Guard", id, name);
+                return Result::Failed;
+            }
+            units = *batch;
+            if (units < 1) {
+                return Result::Unavailable;
+            }
+        }
+        const auto shown = read(img, { 1138, 208, 71, 37 }, true);
+        const int expected = units * (cost + (name == "年" ? 2 : 0));
+        LogInfo << "Restock expected mood cost" << expected << "shown" << shown << "units" << units;
+        Matcher button(img);
+        button.set_task_info("MiniGame@MaterialSynthesis@Start");
+        const auto start = button.analyze();
+        if (!start || current_mood < expected || (units == 1 && !one_unit(img)) ||
+            ((name == Deer || name == "年") && shown != std::to_string(expected))) {
+            report("Guard", id, name);
+            return Result::Failed;
+        }
+        report("Craft", id, name, units);
         // 确认按钮只点击一次。网络超时或结算页不明时绝不重放。
         if (need_exit() || !ctrler()->click(Point(1100, 632)) || !sleep(2850)) {
             return Result::Failed;
@@ -368,24 +480,25 @@ private:
         ProcessTask obtain(*this, { "MiniGame@MaterialSynthesis@Obtain" });
         obtain.set_retry_times(8);
         if (!obtain.run() || need_exit()) {
-            report("Uncertain", id, name);
+            report("Uncertain", id, name, units);
             return Result::Failed;
         }
-        ++finished;
-        ++stock[id];
-        stock["4001"] -= lmd;
+        finished += units;
+        stock[id] += units;
+        stock["4001"] -= lmd * units;
         if (!carbon) {
             byproducts.record(rank);
             for (const auto& [input, n] : plan.recipes.at(id).inputs) {
-                stock[input] -= n;
+                stock[input] -= n * units;
             }
         }
         const auto after = ctrler()->get_image();
-        if (!workshop(after) || !read_operator(after, name) || (name == Deer && current_mood >= mood_before)) {
-            report("Guard", id, name);
+        if (!workshop(after) || !read_operator(after, name) || (name == Deer && current_mood >= mood_before) ||
+            (filler && !valid_filler_result(before, mood_before, cost, units, karma, current_mood))) {
+            report("Guard", id, name, units);
             return Result::Failed;
         }
-        report("Done", id, name);
+        report("Done", id, name, units);
         return Result::Done;
     }
 
@@ -406,13 +519,14 @@ private:
             return false;
         }
         report("DeerLog", {}, current);
-        cursor = karma == 34 ? 1 : 0;
+        int cursor = karma == KarmaTarget - 2 ? 1 : 0;
+        auto available = fillers;
         while (can_continue()) {
             const auto purple = plan.next(stock, { 3 }, true);
             if (!purple || current_mood < 1) {
                 break;
             }
-            if (karma >= 36) {
+            if (karma >= KarmaTarget) {
                 if (current_mood < 4) {
                     break;
                 }
@@ -424,32 +538,36 @@ private:
                 continue;
             }
 
-            bool worked = false;
-            for (int n = 0; n < 3 && !worked; ++n) {
-                const int type = cursor++ % 3;
-                const int cost = type == 0 ? 1 : 2;
-                if (!fillers[type] || current_mood < cost || !safe_filler(karma, cost)) {
+            const int remaining = legacy_limit > 0 ? legacy_limit - finished : MaxMood;
+            const auto round = plan_fillers(karma, current_mood, available, cursor, remaining);
+            if (std::ranges::all_of(round.batches, [](int units) { return units == 0; })) {
+                break;
+            }
+            for (int i = 0; i < 3 && can_continue() && karma < KarmaTarget; ++i) {
+                const int type = (cursor + i) % 3;
+                if (round.batches[type] == 0) {
                     continue;
                 }
-                auto choices =
+                const auto choices =
                     type == 2 ? std::vector<std::string> { std::string(Carbon) } : plan.candidates(stock, type);
+                available[type] = false;
                 for (const auto& choice : choices) {
-                    const auto result = craft(choice, true);
+                    const auto result = craft(choice, true, round.batches[type]);
                     if (result == Result::Failed) {
                         return false;
                     }
                     if (result == Result::Done) {
-                        worked = true;
+                        available[type] = true;
+                        // 白合绿后，之前不足的绿材料可能再次可用。
+                        if (type == 0) {
+                            available[1] = fillers[1];
+                        }
+                        report("DeerLog", {}, current);
                         break;
                     }
                 }
             }
-            if (worked) {
-                report("DeerLog", {}, current);
-            }
-            if (!worked) {
-                break;
-            }
+            cursor = round.next;
         }
         return !need_exit();
     }

@@ -1,6 +1,7 @@
 #pragma once
 
 #include <algorithm>
+#include <array>
 #include <map>
 #include <optional>
 #include <set>
@@ -230,8 +231,61 @@ struct Plan
     }
 };
 
-inline bool safe_filler(int karma, int cost)
+constexpr int KarmaTarget = 36;
+constexpr int MaxMood = 24;
+
+// 按整批都没有副产品计算，最多攒到 36 点，把最后 4 点因果留给蓝合紫。
+inline int filler_capacity(int karma, int mood, int cost)
 {
-    return karma >= 0 && karma < 36 && cost > 0 && cost <= 2 && karma + cost <= 36;
+    if (karma < 0 || karma >= KarmaTarget || mood < 1 || mood > MaxMood || (cost != 1 && cost != 2)) {
+        return 0;
+    }
+    return std::min(mood, KarmaTarget - karma) / cost;
+}
+
+struct FillerRound
+{
+    std::array<int, 3> batches {};
+    int next = 0;
+};
+
+// 先按白、绿、碳轮流分配，再把同类配方合并提交。结算后有剩余心情时按实测因果再排一轮。
+inline FillerRound plan_fillers(int karma, int mood, const std::array<bool, 3>& enabled, int first, int remaining)
+{
+    FillerRound round;
+    if (first < 0 || first >= 3) {
+        return round;
+    }
+    round.next = first;
+    int budget = filler_capacity(karma, mood, 1);
+    for (int skipped = 0; budget > 0 && remaining > 0 && skipped < 3;) {
+        const int type = round.next;
+        round.next = (type + 1) % 3;
+        const int cost = type == 0 ? 1 : 2;
+        if (!enabled[type] || cost > budget) {
+            ++skipped;
+            continue;
+        }
+        ++round.batches[type];
+        budget -= cost;
+        --remaining;
+        skipped = 0;
+    }
+    return round;
+}
+
+// 仓库数量可能落后于加工站。取两者较小值，最低水位只扣除一次。
+inline int ingredient_capacity(int stock, int shown, int reserve, int amount)
+{
+    if (amount <= 0 || reserve < 0 || stock <= reserve || shown <= reserve) {
+        return 0;
+    }
+    return (std::min(stock, shown) - reserve) / amount;
+}
+
+inline bool valid_filler_result(int karma, int mood, int cost, int units, int new_karma, int new_mood)
+{
+    return units > 0 && units <= filler_capacity(karma, mood, cost) && new_mood == mood - cost * units &&
+           new_karma >= karma && new_karma <= karma + cost * units && (new_karma - karma) % cost == 0;
 }
 }

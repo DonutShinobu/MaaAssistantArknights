@@ -2361,11 +2361,11 @@ MAA는 비설치형 응용 프로그램으로, 삭제 시 레지스트리 항목
     <system:String x:Key="TaskQueue.WorkshopRestock.BlueTier">파랑</system:String>
     <system:String x:Key="TaskQueue.WorkshopRestock.Carbon">카본 → 카본 번들</system:String>
     <system:String x:Key="TaskQueue.WorkshopRestock.CarbonItem">카본</system:String>
-    <system:String x:Key="TaskQueue.WorkshopRestock.Craft">{1} · {0} × 1 가공 중</system:String>
+    <system:String x:Key="TaskQueue.WorkshopRestock.Craft">{1} · {0} × {6} 가공 중</system:String>
     <system:String x:Key="TaskQueue.WorkshopRestock.Deer">구색록 우선</system:String>
     <system:String x:Key="TaskQueue.WorkshopRestock.Deer.Tip" xml:space="preserve">선택한 재료로 인과를 쌓고 흰색 및 초록색 재료의 최소량을 남깁니다.&#10;인과가 36 이상이면 부족한 보라색 재료만 가공합니다.</system:String>
     <system:String x:Key="TaskQueue.WorkshopRestock.DeerLog">구색록　인과 {3}/40　컨디션 {4}/24</system:String>
-    <system:String x:Key="TaskQueue.WorkshopRestock.Done">{0} × 1 완료 · {1} 컨디션 {4}</system:String>
+    <system:String x:Key="TaskQueue.WorkshopRestock.Done">{0} × {6} 완료 · {1} 컨디션 {4}</system:String>
     <system:String x:Key="TaskQueue.WorkshopRestock.Gap">부족 수량이 많은 순</system:String>
     <system:String x:Key="TaskQueue.WorkshopRestock.GoldTier">금</system:String>
     <system:String x:Key="TaskQueue.WorkshopRestock.Green">2 → 3</system:String>

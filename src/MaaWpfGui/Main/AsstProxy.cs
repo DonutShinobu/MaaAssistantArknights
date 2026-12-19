@@ -3006,7 +3006,8 @@ public class AsstProxy
                             subTaskDetails?["count"] ?? 0,
                             subTaskDetails?["karma"] ?? 0,
                             subTaskDetails?["mood"] ?? 0,
-                            subTaskDetails?["target"] ?? 0),
+                            subTaskDetails?["target"] ?? 0,
+                            subTaskDetails?["batch"] ?? 1),
                         color);
                     break;
                 }

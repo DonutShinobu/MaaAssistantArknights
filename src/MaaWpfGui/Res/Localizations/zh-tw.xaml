@@ -2360,11 +2360,11 @@ DEBUG 目錄下儲存的圖片有數量限制，超出後會自動清理舊圖�
     <system:String x:Key="TaskQueue.WorkshopRestock.BlueTier">藍</system:String>
     <system:String x:Key="TaskQueue.WorkshopRestock.Carbon">碳合碳素</system:String>
     <system:String x:Key="TaskQueue.WorkshopRestock.CarbonItem">碳</system:String>
-    <system:String x:Key="TaskQueue.WorkshopRestock.Craft">{1} 正在加工 {0} × 1</system:String>
+    <system:String x:Key="TaskQueue.WorkshopRestock.Craft">{1} 正在加工 {0} × {6}</system:String>
     <system:String x:Key="TaskQueue.WorkshopRestock.Deer">九色鹿墊刀</system:String>
     <system:String x:Key="TaskQueue.WorkshopRestock.Deer.Tip" xml:space="preserve">優先用九色鹿加工所選材料累積因果。&#10;白綠材料會保留最低水位。&#10;因果達到 36 後，只合成不足的紫色材料。</system:String>
     <system:String x:Key="TaskQueue.WorkshopRestock.DeerLog">九色鹿　因果 {3}/40　心情 {4}/24</system:String>
-    <system:String x:Key="TaskQueue.WorkshopRestock.Done">已加工 {0} × 1，{1} 剩餘 {4} 心情</system:String>
+    <system:String x:Key="TaskQueue.WorkshopRestock.Done">已加工 {0} × {6}，{1} 剩餘 {4} 心情</system:String>
     <system:String x:Key="TaskQueue.WorkshopRestock.Gap">缺口數量最多優先</system:String>
     <system:String x:Key="TaskQueue.WorkshopRestock.GoldTier">金</system:String>
     <system:String x:Key="TaskQueue.WorkshopRestock.Green">綠合藍</system:String>

@@ -114,8 +114,58 @@ int main()
     p.levels["green"].reserve = 40;
     assert(p.candidates({ { "green", 44 } }, 1).empty());
     assert(p.candidates({ { "green", 45 } }, 1).front() == "blue");
-    assert(safe_filler(34, 2) && safe_filler(35, 1));
-    assert(!safe_filler(35, 2) && !safe_filler(36, 1) && !safe_filler(-1, 1));
+    constexpr std::array<bool, 3> all_fillers { true, true, true };
+    // 与逐份轮换的用量相同，成批加工只需各选配方一次。
+    const auto full = plan_fillers(5, 24, all_fillers, 0, 24);
+    assert((full.batches == std::array { 6, 5, 4 }));
+    const auto near = plan_fillers(23, 24, all_fillers, 0, 24);
+    assert((near.batches == std::array { 3, 3, 2 }));
+    assert((plan_fillers(34, 12, all_fillers, 1, 24).batches == std::array { 0, 1, 0 }));
+    assert((plan_fillers(35, 12, all_fillers, 1, 24).batches == std::array { 1, 0, 0 }));
+    assert((plan_fillers(35, 12, { false, true, true }, 1, 24).batches == std::array { 0, 0, 0 }));
+    assert((plan_fillers(34, 12, { true, false, true }, 1, 24).batches == std::array { 0, 0, 1 }));
+    assert((plan_fillers(0, 24, { false, false, true }, 0, 24).batches == std::array { 0, 0, 12 }));
+    assert((plan_fillers(0, 24, { true, false, false }, 0, 24).batches == std::array { 24, 0, 0 }));
+    assert((plan_fillers(0, 24, all_fillers, 0, 2).batches == std::array { 1, 1, 0 }));
+    assert(filler_capacity(34, 2, 2) == 1 && filler_capacity(35, 1, 1) == 1);
+    assert(!filler_capacity(35, 24, 2) && !filler_capacity(36, 24, 1) && !filler_capacity(-1, 24, 1));
+    assert(!filler_capacity(0, 25, 1) && !filler_capacity(0, 24, 4) && !filler_capacity(0, 24, 0));
+    assert(ingredient_capacity(47, 50, 30, 3) == 5 && ingredient_capacity(50, 47, 30, 3) == 5);
+    assert(ingredient_capacity(46, 45, 30, 5) == 3 && ingredient_capacity(35, 34, 30, 5) == 0);
+    assert(ingredient_capacity(35, 35, 30, 5) == 1 && ingredient_capacity(30, 30, 30, 3) == 0);
+    assert(ingredient_capacity(100, -1, 30, 3) == 0 && ingredient_capacity(100, 100, 30, 0) == 0);
+    assert(valid_filler_result(23, 24, 2, 6, 35, 12));
+    assert(valid_filler_result(23, 24, 2, 6, 23, 12));
+    assert(valid_filler_result(23, 24, 2, 6, 29, 12));
+    assert(!valid_filler_result(23, 24, 2, 6, 30, 12));
+    assert(!valid_filler_result(23, 24, 2, 6, 35, 13));
+    assert(!valid_filler_result(23, 24, 2, 6, 21, 12));
+    assert(!valid_filler_result(23, 24, 2, 7, 35, 10));
+    assert(!valid_filler_result(35, 24, 1, 1, 37, 23));
+    // 枚举所有心情、因果、垫刀开关和起始顺序，验证最坏情况下不越过 36。
+    for (int karma = 0; karma < 40; ++karma) {
+        for (int mood = 0; mood <= 24; ++mood) {
+            for (int mask = 0; mask < 8; ++mask) {
+                const std::array enabled { (mask & 1) != 0, (mask & 2) != 0, (mask & 4) != 0 };
+                for (int first = 0; first < 3; ++first) {
+                    for (int limit = 0; limit <= 24; ++limit) {
+                        const auto round = plan_fillers(karma, mood, enabled, first, limit);
+                        int budget = std::max(0, std::min(mood, 36 - karma));
+                        int left = limit;
+                        assert(round.next >= 0 && round.next < 3);
+                        for (int type = 0; type < 3; ++type) {
+                            const int units = round.batches[type];
+                            assert(units >= 0 && (enabled[type] || units == 0));
+                            budget -= units * (type == 0 ? 1 : 2);
+                            left -= units;
+                        }
+                        assert(left >= 0 && budget >= 0);
+                        assert(left == 0 || budget == 0 || mask == 0 || (budget == 1 && !enabled[0]));
+                    }
+                }
+            }
+        }
+    }
 
     p.recipes["green"] = { 1, { { "gold", 1 } } };
     assert(!p.next({ { "rock", 1 } }, all));

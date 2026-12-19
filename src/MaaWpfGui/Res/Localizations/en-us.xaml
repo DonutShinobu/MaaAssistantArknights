@@ -2360,11 +2360,11 @@ Right-clicking other options will check/uncheck this option simultaneously</syst
     <system:String x:Key="TaskQueue.WorkshopRestock.BlueTier">T3</system:String>
     <system:String x:Key="TaskQueue.WorkshopRestock.Carbon">Carbon → Stick</system:String>
     <system:String x:Key="TaskQueue.WorkshopRestock.CarbonItem">Carbon</system:String>
-    <system:String x:Key="TaskQueue.WorkshopRestock.Craft">{1} crafting {0} × 1</system:String>
+    <system:String x:Key="TaskQueue.WorkshopRestock.Craft">{1} crafting {0} × {6}</system:String>
     <system:String x:Key="TaskQueue.WorkshopRestock.Deer">Nine-Colored Deer first</system:String>
     <system:String x:Key="TaskQueue.WorkshopRestock.Deer.Tip" xml:space="preserve">Use selected recipes to build Karma and keep T1 and T2 reserves.&#10;At 36 Karma, only craft missing T4 items.</system:String>
     <system:String x:Key="TaskQueue.WorkshopRestock.DeerLog">Deer · Karma {3}/40 · morale {4}/24</system:String>
-    <system:String x:Key="TaskQueue.WorkshopRestock.Done">Crafted {0} × 1 · {1} morale {4}</system:String>
+    <system:String x:Key="TaskQueue.WorkshopRestock.Done">Crafted {0} × {6} · {1} morale {4}</system:String>
     <system:String x:Key="TaskQueue.WorkshopRestock.Gap">Largest shortfall</system:String>
     <system:String x:Key="TaskQueue.WorkshopRestock.GoldTier">T5</system:String>
     <system:String x:Key="TaskQueue.WorkshopRestock.Green">T2 → T3</system:String>

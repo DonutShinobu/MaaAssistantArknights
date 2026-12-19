@@ -2362,11 +2362,11 @@ MAA は非インストール型のアプリケーションであり、レジス�
     <system:String x:Key="TaskQueue.WorkshopRestock.BlueTier">青</system:String>
     <system:String x:Key="TaskQueue.WorkshopRestock.Carbon">炭素材 → 炭素材パック</system:String>
     <system:String x:Key="TaskQueue.WorkshopRestock.CarbonItem">炭</system:String>
-    <system:String x:Key="TaskQueue.WorkshopRestock.Craft">{1} が {0} × 1 を加工中</system:String>
+    <system:String x:Key="TaskQueue.WorkshopRestock.Craft">{1} が {0} × {6} を加工中</system:String>
     <system:String x:Key="TaskQueue.WorkshopRestock.Deer">九色鹿を優先</system:String>
     <system:String x:Key="TaskQueue.WorkshopRestock.Deer.Tip" xml:space="preserve">選んだ素材で因果を貯め、白と緑の素材は最低数を残します。&#10;因果が 36 以上なら不足している紫素材だけを加工します。</system:String>
     <system:String x:Key="TaskQueue.WorkshopRestock.DeerLog">九色鹿　因果 {3}/40　体力 {4}/24</system:String>
-    <system:String x:Key="TaskQueue.WorkshopRestock.Done">{0} × 1 完了 · {1} の残り体力 {4}</system:String>
+    <system:String x:Key="TaskQueue.WorkshopRestock.Done">{0} × {6} 完了 · {1} の残り体力 {4}</system:String>
     <system:String x:Key="TaskQueue.WorkshopRestock.Gap">不足数が多い順</system:String>
     <system:String x:Key="TaskQueue.WorkshopRestock.GoldTier">金</system:String>
     <system:String x:Key="TaskQueue.WorkshopRestock.Green">緑 → 青</system:String>
