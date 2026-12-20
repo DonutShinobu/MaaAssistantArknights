@@ -11,24 +11,46 @@
 
 bool asst::InfrastProcessingTask::open_workshop()
 {
-    // 禁用收获入口。实际换班、宿舍调度以及常规基建的任务数据均不参与。
+    // 补库仅借用基建导航。铃铛可能先于总览匹配，必须在点击前截停，避免打开待办面板。
     ProcessTask base(*this, { "InfrastBegin" });
-    if (!base.override_next("InfrastEnteredFlag", { "Stop" }) ||
-        !base.override_next("InfrastNotification", { "InfrastExitReward" }) || !base.run() || need_exit()) {
+    base.set_times_limit("InfrastNotification", 0).set_times_limit("InfrastEnteredFlag", 0).set_retry_times(12);
+    if (!base.run() || !sleep(700)) {
         return false;
     }
-    swipe_to_the_right_of_main_ui();
-    if (!enter_facility(0, false)) {
+
+    // 总览中能直接看到加工站时不用滑动。其余布局沿用基建设施识别和翻页。
+    auto enter = [&]() {
+        if (enter_facility(0, false)) {
+            return true;
+        }
+        swipe_to_the_right_of_main_ui();
+        if (enter_facility(0, false)) {
+            return true;
+        }
         swipe_to_the_left_of_main_ui();
-        if (!enter_facility(0, false)) {
-            swipe_to_right_of_main_ui();
-            if (!enter_facility()) {
-                return false;
-            }
+        if (enter_facility(0, false)) {
+            return true;
+        }
+        swipe_to_right_of_main_ui();
+        return enter_facility();
+    };
+    if (need_exit() || !enter()) {
+        return false;
+    }
+
+    // 总览仍在时只允许重新定位一次。进驻信息只用于确认已进入房间，不打开干员列表。
+    ProcessTask room(*this, { "InfrastStationedInfo", "InfrastEnteredFlag" });
+    room.set_times_limit("InfrastStationedInfo", 0).set_times_limit("InfrastEnteredFlag", 0).set_retry_times(8);
+    if (!room.run() || need_exit()) {
+        return false;
+    }
+    if (room.get_last_task_name() == "InfrastEnteredFlag") {
+        if (!sleep(500) || !enter_facility(0, false) || !room.run()) {
+            return false;
         }
     }
-    return !need_exit() && ctrler()->click(Point(85, 610)) && sleep(900) &&
-           ProcessTask(*this, { "MiniGame@MaterialSynthesis@Workshop" }).run();
+    return room.get_last_task_name() == "InfrastStationedInfo" && !need_exit() && ctrler()->click(Point(85, 610)) &&
+           sleep(900) && ProcessTask(*this, { "MiniGame@MaterialSynthesis@Workshop" }).set_retry_times(8).run();
 }
 
 std::optional<std::string>
