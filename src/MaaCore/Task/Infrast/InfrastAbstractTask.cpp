@@ -303,13 +303,17 @@ bool asst::InfrastAbstractTask::enter_facility(int index, bool save_on_failure)
         }
         return false;
     }
+    click_facility(index, rect);
+    return true;
+}
+
+void asst::InfrastAbstractTask::click_facility(int index, const Rect& rect)
+{
     ctrler()->click(rect);
     m_cur_facility_index = index;
 
     callback(AsstMsg::SubTaskExtraInfo, basic_info_with_what("EnterFacility"));
     sleep(Task.get("InfrastEnterFacility")->post_delay);
-
-    return true;
 }
 
 bool asst::InfrastAbstractTask::is_index_within_recognized_count(int index) const

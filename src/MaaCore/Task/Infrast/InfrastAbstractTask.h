@@ -61,6 +61,8 @@ protected:
     ///     应传 false，避免无意义截图挤掉有排查价值的截图
     /// @return 是否已点击进入
     bool enter_facility(int index = 0, bool save_on_failure = true);
+    // 使用已在当前帧确认的设施位置，复用进站回调与等待。
+    void click_facility(int index, const Rect& rect);
     // 序号是否在 InfrastInfoTask 识别到的本设施数量以内，识别结果缺失时视为在范围内。
     // 循环型设施的上限按建满取值，超出识别数量的序号仍需尝试一次以兜住少识别，但这类失败是可预期的
     bool is_index_within_recognized_count(int index) const;

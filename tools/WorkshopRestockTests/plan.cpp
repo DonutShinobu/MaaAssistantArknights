@@ -1,3 +1,4 @@
+#include "Task/Workshop/WorkshopEntrance.h"
 #include "Task/Workshop/WorkshopPlan.h"
 
 #include <cassert>
@@ -5,8 +6,45 @@
 
 using namespace asst::workshop;
 
+static void test_workshop_entrance()
+{
+    // 用位置标签代替图像矩形。只有连续两帧的同一目标可以触发点击。
+    using Entrance = WorkshopEntrance<std::string>;
+    using Action = Entrance::Action;
+    const std::string full = "full";
+    const std::string mini = "mini";
+    const std::string offscreen;
+
+    Entrance first(false);
+    assert(first.observe(full) == Action::Wait);
+    for (int i = 0; i < 20; ++i) {
+        assert(first.observe(std::nullopt) == Action::Wait);
+    }
+    assert(first.observe(full) == Action::Wait);
+    assert(first.observe(mini) == Action::Wait);
+    assert(first.observe(mini) == Action::Enter);
+
+    Entrance search(false);
+    for (const auto move : { Action::SwipeRight, Action::SwipeLeft, Action::NudgeRight, Action::NotFound }) {
+        assert(search.observe(offscreen) == Action::Wait);
+        assert(search.observe(std::nullopt) == Action::Wait);
+        assert(search.observe(offscreen) == Action::Wait);
+        assert(search.observe(offscreen) == move);
+    }
+
+    Entrance retry(true);
+    for (int i = 0; i < 8; ++i) {
+        assert(retry.observe(offscreen) == Action::Wait);
+    }
+    assert(retry.observe(full) == Action::Wait);
+    assert(retry.observe(std::nullopt) == Action::Wait);
+    assert(retry.observe(full) == Action::Wait);
+    assert(retry.observe(full) == Action::Enter);
+}
+
 int main()
 {
+    test_workshop_entrance();
     ByproductCheck check;
     check.record(4);
     assert(!check.needs_scan(4));

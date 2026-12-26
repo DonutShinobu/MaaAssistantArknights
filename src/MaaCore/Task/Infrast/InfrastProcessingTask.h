@@ -30,6 +30,7 @@ private:
         size_t new_candidates = 0;
     };
 
+    bool enter_restock_facility(bool retry);
     bool rebuild_material_synthesis_cache();
     std::optional<MaterialSynthesisScanResult> scan_material_synthesis_page();
     std::optional<size_t>

@@ -1,40 +1,97 @@
 #include "InfrastProcessingTask.h"
 
 #include <algorithm>
+#include <chrono>
 
 #include "Config/TaskData.h"
 #include "Controller/Controller.h"
 #include "Task/ProcessTask.h"
+#include "Task/Workshop/WorkshopEntrance.h"
 #include "Utils/Logger.hpp"
+#include "Vision/Infrast/InfrastFacilityImageAnalyzer.h"
 #include "Vision/Infrast/InfrastOperImageAnalyzer.h"
+#include "Vision/Matcher.h"
+#include "Vision/OCRer.h"
 #include "Vision/RegionOCRer.h"
+
+bool asst::InfrastProcessingTask::enter_restock_facility(bool retry)
+{
+    using Clock = std::chrono::steady_clock;
+    using Entrance = workshop::WorkshopEntrance<Rect>;
+    const auto deadline = Clock::now() + std::chrono::seconds(12);
+    const auto facility = facility_name();
+    Entrance entrance(retry);
+    bool waiting_for_credit = false;
+
+    auto locate = [&](const cv::Mat& img) -> std::optional<Rect> {
+        if (img.empty()) {
+            return std::nullopt;
+        }
+        Matcher overview(img);
+        overview.set_task_info("InfrastEnteredFlag");
+        if (!overview.analyze()) {
+            return std::nullopt;
+        }
+        // 线索结算提示可能晚于总览出现，也可能连续弹出。不要点击通知或降低设施的匹配阈值。
+        OCRer credit(img, { 1030, 55, 250, 300 });
+        credit.set_required({ "信用点", "搜集线索" });
+        if (credit.analyze()) {
+            if (!waiting_for_credit) {
+                LogInfo << __FUNCTION__ << "waiting for credit notification";
+                waiting_for_credit = true;
+            }
+            return std::nullopt;
+        }
+        waiting_for_credit = false;
+        InfrastFacilityImageAnalyzer analyzer(img);
+        analyzer.set_to_be_analyzed({ facility });
+        return analyzer.analyze() ? analyzer.get_rect(facility, 0) : Rect {};
+    };
+
+    while (!need_exit() && Clock::now() < deadline) {
+        const auto img = ctrler()->get_image();
+        const auto rect = locate(img);
+        if (need_exit() || Clock::now() >= deadline) {
+            break;
+        }
+        switch (entrance.observe(rect)) {
+        case Entrance::Action::Wait:
+            if (!sleep(250)) {
+                return false;
+            }
+            break;
+        case Entrance::Action::Enter:
+            LogInfo << __FUNCTION__ << "stable workshop" << *rect << "retry" << retry;
+            click_facility(0, *rect);
+            return !need_exit();
+        case Entrance::Action::SwipeRight:
+            swipe_to_the_right_of_main_ui();
+            break;
+        case Entrance::Action::SwipeLeft:
+            swipe_to_the_left_of_main_ui();
+            break;
+        case Entrance::Action::NudgeRight:
+            swipe_to_right_of_main_ui();
+            break;
+        case Entrance::Action::NotFound:
+            LogWarn << __FUNCTION__ << "workshop not found";
+            save_img(utils::path("debug") / utils::path("infrast") / utils::path("enter_facility"), false);
+            return false;
+        }
+    }
+    if (!need_exit()) {
+        LogWarn << __FUNCTION__ << "workshop navigation timed out" << "credit" << waiting_for_credit << "retry"
+                << retry;
+    }
+    return false;
+}
 
 bool asst::InfrastProcessingTask::open_workshop()
 {
     // 补库仅借用基建导航。铃铛可能先于总览匹配，必须在点击前截停，避免打开待办面板。
     ProcessTask base(*this, { "InfrastBegin" });
     base.set_times_limit("InfrastNotification", 0).set_times_limit("InfrastEnteredFlag", 0).set_retry_times(12);
-    if (!base.run() || !sleep(700)) {
-        return false;
-    }
-
-    // 总览中能直接看到加工站时不用滑动。其余布局沿用基建设施识别和翻页。
-    auto enter = [&]() {
-        if (enter_facility(0, false)) {
-            return true;
-        }
-        swipe_to_the_right_of_main_ui();
-        if (enter_facility(0, false)) {
-            return true;
-        }
-        swipe_to_the_left_of_main_ui();
-        if (enter_facility(0, false)) {
-            return true;
-        }
-        swipe_to_right_of_main_ui();
-        return enter_facility();
-    };
-    if (need_exit() || !enter()) {
+    if (!base.run() || !enter_restock_facility(false)) {
         return false;
     }
 
@@ -45,7 +102,7 @@ bool asst::InfrastProcessingTask::open_workshop()
         return false;
     }
     if (room.get_last_task_name() == "InfrastEnteredFlag") {
-        if (!sleep(500) || !enter_facility(0, false) || !room.run()) {
+        if (!enter_restock_facility(true) || !room.run()) {
             return false;
         }
     }
