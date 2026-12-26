@@ -11,6 +11,7 @@
 #include "Task/Infrast/InfrastProcessingTask.h"
 #include "Task/Miscellaneous/DepotRecognitionTask.h"
 #include "Task/ProcessTask.h"
+#include "Task/Workshop/RecipeSelection.h"
 #include "Task/Workshop/WorkshopPlan.h"
 #include "Utils/Logger.hpp"
 #include "Vision/Matcher.h"
@@ -210,7 +211,7 @@ private:
     static std::optional<Rect> match_item(const cv::Mat& img, const std::string& id, bool card)
     {
         const auto& icon = TemplResource::get_instance().get_templ(id);
-        if (icon.empty()) {
+        if (icon.empty() || img.empty()) {
             return std::nullopt;
         }
         const double scale = card ? 1.24 : 1.333;
@@ -225,7 +226,7 @@ private:
                 match.set_roi({ 530, 396, 164, 156 });
             }
             else {
-                match.set_roi({ x, 85, 172, 628 });
+                match.set_roi({ x, RecipeListTop, 172, img.rows - RecipeListTop });
             }
             if (auto hit = match.analyze()) {
                 LogInfo << "Restock match" << id << hit->score << hit->rect;
@@ -258,25 +259,31 @@ private:
         return std::nullopt;
     }
 
-    // 模拟器可能卡在列表淡入的中间帧。看清分类名后才点击，等标签高亮再继续。
+    // 未识别到标签时不能假定当前分类，也不能点击。
+    static std::optional<bool> recipe_tab_selected(const cv::Mat& img, int y)
+    {
+        const Rect roi { 95, y - 26, 118, 52 };
+        if (img.empty() || workshop(img) || read(img, roi) != (y == 130 ? "基建材料" : "精英材料")) {
+            return std::nullopt;
+        }
+        cv::Mat light;
+        cv::inRange(
+            img(cv::Rect(roi.x, roi.y, roi.width, roi.height)),
+            cv::Scalar(195, 195, 195),
+            cv::Scalar(255, 255, 255),
+            light);
+        // 选中时为浅底深字，未选中时为深底浅字。
+        return cv::countNonZero(light) > roi.width * roi.height / 3;
+    }
+
     // 每个标签最多点一次，已经选中时直接复用。只重读画面，不在转场时盲点。
     bool select_recipe_tab(int y)
     {
-        const Rect roi { 95, y - 26, 118, 52 };
-        const auto label = y == 130 ? "基建材料" : "精英材料";
         bool clicked = false;
         for (int attempt = 0; attempt < 16 && !need_exit(); ++attempt) {
-            const auto img = ctrler()->get_image();
-            if (!workshop(img) && read(img, roi) == label) {
-                cv::Mat light;
-                cv::inRange(
-                    img(cv::Rect(roi.x, roi.y, roi.width, roi.height)),
-                    cv::Scalar(195, 195, 195),
-                    cv::Scalar(255, 255, 255),
-                    light);
-                // 选中时为浅底深字，未选中时为深底浅字。
-                if (cv::countNonZero(light) > roi.width * roi.height / 3) {
-                    LogInfo << "Restock category" << y << label << "attempt" << attempt;
+            if (const auto selected = recipe_tab_selected(ctrler()->get_image(), y)) {
+                if (*selected) {
+                    LogInfo << "Restock category" << y << "attempt" << attempt;
                     return true;
                 }
                 if (!clicked) {
@@ -293,6 +300,44 @@ private:
         }
         LogWarn << "Restock category not ready" << y << "clicked" << clicked;
         return false;
+    }
+
+    std::optional<Rect> locate_recipe(const std::string& id, const Rect& first)
+    {
+        using Selection = RecipeSelection<Rect>;
+        Selection selection(first);
+        int delay = 300;
+        for (int attempt = 0; attempt < 7 && !need_exit(); ++attempt) {
+            if (!sleep(delay)) {
+                return std::nullopt;
+            }
+            delay = 150;
+            const auto img = ctrler()->get_image();
+            if (img.empty() || workshop(img) || need_exit()) {
+                return std::nullopt;
+            }
+            const auto item = match_item(img, id, false);
+            const auto action = selection.observe(item, img.rows);
+            if (action == Selection::Action::Select) {
+                return item;
+            }
+            if (action == Selection::Action::Wait) {
+                continue;
+            }
+
+            // 确认仍在对应分类才微调滚动条。此处不切换分类，也不重试任何点击。
+            if (!recipe_tab_selected(img, id == Carbon ? 130 : 221).value_or(false) || need_exit()) {
+                return std::nullopt;
+            }
+            const int dy = action == Selection::Action::SwipeDown ? 120 : -120;
+            LogInfo << __FUNCTION__ << "adjust recipe list" << id << dy;
+            if (!ctrler()->swipe(Point(667, 400), Point(667, 400 + dy), 510)) {
+                return std::nullopt;
+            }
+            delay = 650;
+        }
+        LogWarn << __FUNCTION__ << "recipe not stable" << id;
+        return std::nullopt;
     }
 
     bool choose_recipe(const std::string& id)
@@ -316,7 +361,7 @@ private:
         }
         for (int page = 0; page < 12 && !need_exit(); ++page) {
             img = ctrler()->get_image();
-            if (workshop(img)) {
+            if (img.empty() || workshop(img)) {
                 return false;
             }
             if (page == 0) {
@@ -327,42 +372,34 @@ private:
                         return false;
                     }
                     img = ctrler()->get_image();
+                    if (img.empty() || workshop(img)) {
+                        return false;
+                    }
                 }
             }
-            if (match_item(img, id, false)) {
-                // 滚动末端可能回弹，等待稳定后重新定位。配方卡片只点图标中心。
-                for (int attempt = 0; attempt < 3 && !need_exit(); ++attempt) {
-                    if (!sleep(300)) {
-                        return false;
-                    }
-                    img = ctrler()->get_image();
-                    if (workshop(img)) {
-                        break;
-                    }
-                    const auto item = match_item(img, id, false);
-                    if (!item) {
-                        continue;
-                    }
-                    const Point center(item->x + item->width / 2, item->y + item->height / 2);
-                    if (need_exit() || !ctrler()->click(center) || !sleep(700)) {
-                        return false;
-                    }
-                    // 返回加工站也可能有延迟。先等界面切换，再核对目标配方。
-                    for (int frame = 0; frame < 12 && !need_exit(); ++frame) {
-                        img = ctrler()->get_image();
-                        if (workshop(img) && match_item(img, id, true)) {
-                            recipe_id = id;
-                            return true;
-                        }
-                        if (!sleep(250)) {
-                            return false;
-                        }
-                    }
+            if (const auto first = match_item(img, id, false)) {
+                const auto item = locate_recipe(id, *first);
+                if (!item || need_exit()) {
                     return false;
+                }
+                const Point center(item->x + item->width / 2, item->y + item->height / 2);
+                if (!ctrler()->click(center) || !sleep(700)) {
+                    return false;
+                }
+                // 返回加工站也可能有延迟。先等界面切换，再核对目标配方。
+                for (int frame = 0; frame < 12 && !need_exit(); ++frame) {
+                    img = ctrler()->get_image();
+                    if (workshop(img) && match_item(img, id, true)) {
+                        recipe_id = id;
+                        return true;
+                    }
+                    if (!sleep(250)) {
+                        return false;
+                    }
                 }
                 return false;
             }
-            if (!ctrler()->swipe(Point(667, 610), Point(667, 255), 705) || !sleep(830)) {
+            if (need_exit() || !ctrler()->swipe(Point(667, 610), Point(667, 255), 705) || !sleep(830)) {
                 break;
             }
         }

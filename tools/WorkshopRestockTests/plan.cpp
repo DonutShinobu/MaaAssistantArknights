@@ -1,3 +1,4 @@
+#include "Task/Workshop/RecipeSelection.h"
 #include "Task/Workshop/WorkshopEntrance.h"
 #include "Task/Workshop/WorkshopPlan.h"
 
@@ -42,8 +43,50 @@ static void test_workshop_entrance()
     assert(retry.observe(full) == Action::Enter);
 }
 
+static void test_recipe_selection()
+{
+    struct Icon
+    {
+        int x;
+        int y;
+        int height;
+    };
+
+    using Selection = RecipeSelection<Icon>;
+    using Action = Selection::Action;
+    // 装置图标从 y=105 滚到 y=79。旧搜索框从 y=85 才开始，复核时截掉了图标顶部。
+    const Icon moving { 759, 105, 140 };
+    const Icon settled { 759, 79, 140 };
+    assert(RecipeListTop <= settled.y);
+    Selection top(moving);
+    assert(top.observe(settled, 720) == Action::Wait);
+    assert(top.observe(settled, 720) == Action::Select);
+
+    Selection lost(moving);
+    assert(lost.observe(std::nullopt, 720) == Action::Wait);
+    assert(lost.observe(std::nullopt, 720) == Action::SwipeDown);
+    assert(lost.observe(settled, 720) == Action::Wait);
+    assert(lost.observe(std::nullopt, 720) == Action::Wait);
+    assert(lost.observe(std::nullopt, 720) == Action::Wait);
+    assert(lost.observe(settled, 720) == Action::Wait);
+    assert(lost.observe(Icon { 759, 80, 140 }, 720) == Action::Select);
+
+    Selection bottom({ 265, 569, 140 });
+    assert(bottom.observe(std::nullopt, 720) == Action::Wait);
+    assert(bottom.observe(std::nullopt, 720) == Action::SwipeUp);
+
+    const Icon middle { 265, 350, 140 };
+    Selection center(middle);
+    assert(center.observe(std::nullopt, 720) == Action::Wait);
+    assert(center.observe(std::nullopt, 720) == Action::Wait);
+    assert(center.observe(middle, 720) == Action::Wait);
+    assert(center.observe(Icon { 759, 350, 140 }, 720) == Action::Wait);
+    assert(center.observe(Icon { 759, 351, 140 }, 720) == Action::Select);
+}
+
 int main()
 {
+    test_recipe_selection();
     test_workshop_entrance();
     ByproductCheck check;
     check.record(4);
