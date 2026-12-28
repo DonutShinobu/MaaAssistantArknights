@@ -340,6 +340,27 @@ private:
         return std::nullopt;
     }
 
+    // 在新画面中找到上一页边缘的完整图标高度，确认两次查找之间没有漏掉一行。
+    static std::optional<int> recipe_advance(const cv::Mat& previous, const cv::Mat& img, bool down)
+    {
+        constexpr int IconHeight = 140;
+        if (previous.empty() || previous.size() != img.size()) {
+            return std::nullopt;
+        }
+        const cv::Rect column(251, RecipeListTop, 172, img.rows - RecipeListTop);
+        const int edge = down ? 0 : column.height - IconHeight;
+        const auto strip = previous(column).rowRange(edge, edge + IconHeight);
+        cv::Mat scores;
+        cv::matchTemplate(img(column), strip, scores, cv::TM_CCOEFF_NORMED);
+        double score = 0;
+        cv::Point match;
+        cv::minMaxLoc(scores, nullptr, &score, nullptr, &match);
+        if (score < 0.85) {
+            return std::nullopt;
+        }
+        return std::abs(match.y - edge);
+    }
+
     bool choose_recipe(const std::string& id)
     {
         auto img = ctrler()->get_image();
@@ -359,12 +380,15 @@ private:
                 return false;
             }
         }
-        for (int page = 0; page < 12 && !need_exit(); ++page) {
+        RecipePager pager;
+        cv::Mat previous;
+        int dy = 0;
+        while (!need_exit()) {
             img = ctrler()->get_image();
             if (img.empty() || workshop(img)) {
                 return false;
             }
-            if (page == 0) {
+            if (previous.empty()) {
                 // 垫刀时从低阶配方开始找，碳和常规加工仍从默认方向开始。
                 const bool reverse = current == Deer && !carbon && plan.recipes.at(id).rarity <= 2;
                 if (const auto direction = reverse_sequence(img); direction && *direction != reverse) {
@@ -399,8 +423,20 @@ private:
                 }
                 return false;
             }
-            if (need_exit() || !ctrler()->swipe(Point(667, 610), Point(667, 255), 705) || !sleep(830)) {
+            // 只在原来的分类内翻页。回看只改变滚动方向，不重放配方点击或加工确认。
+            if (!recipe_tab_selected(img, carbon ? 130 : 221).value_or(false) || need_exit()) {
+                return false;
+            }
+            const auto advance = recipe_advance(previous, img, dy > 0);
+            dy = pager.next_swipe(advance);
+            LogInfo << __FUNCTION__ << "recipe page" << id << "advance" << advance.value_or(-1) << "swipe" << dy;
+            if (dy == 0) {
                 break;
+            }
+            previous = img;
+            const int start = dy < 0 ? 610 : 160;
+            if (need_exit() || !ctrler()->swipe(Point(667, start), Point(667, start + dy), 705) || !sleep(830)) {
+                return false;
             }
         }
         return false;

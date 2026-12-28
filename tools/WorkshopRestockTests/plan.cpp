@@ -62,6 +62,43 @@ static void test_workshop_entrance()
     assert(retry.observe(full) == Action::Enter);
 }
 
+static void test_recipe_paging()
+{
+    // 第一页、正常翻页都向列表底部查找。突然失去重叠时先回拉，再用小步向前查找。
+    RecipePager gap;
+    const int forward = gap.next_swipe(std::nullopt);
+    assert(forward < 0);
+    assert(gap.next_swipe(462) == forward);
+    assert(gap.next_swipe(std::nullopt) > 0);
+    const int slow = gap.next_swipe(196);
+    assert(slow < 0 && slow > forward);
+    assert(gap.next_swipe(std::nullopt) == slow);
+
+    // 一次滑动未生效不算到头。到底后换向，反向也到底时停止。
+    RecipePager end;
+    assert(end.next_swipe(std::nullopt) == forward);
+    assert(end.next_swipe(0) == forward);
+    assert(end.next_swipe(372) == forward);
+    assert(end.next_swipe(2) == forward);
+    assert(end.next_swipe(0) == -slow);
+    assert(end.next_swipe(std::nullopt) == -slow);
+    assert(end.next_swipe(0) == -slow);
+    assert(end.next_swipe(0) == 0);
+
+    // 动态画面始终无法确认位置，也不能无限滑动。
+    for (const std::optional<int> movement : { std::optional<int> {}, std::optional<int> { 277 } }) {
+        RecipePager bounded;
+        for (int swipe = 0; swipe < 32; ++swipe) {
+            const int dy = bounded.next_swipe(movement);
+            assert(dy != 0);
+            if (swipe >= 16) {
+                assert(dy == -slow);
+            }
+        }
+        assert(bounded.next_swipe(movement) == 0);
+    }
+}
+
 static void test_recipe_selection()
 {
     struct Icon
@@ -105,6 +142,7 @@ static void test_recipe_selection()
 
 int main()
 {
+    test_recipe_paging();
     test_recipe_selection();
     test_workshop_entrance();
     ByproductCheck check;

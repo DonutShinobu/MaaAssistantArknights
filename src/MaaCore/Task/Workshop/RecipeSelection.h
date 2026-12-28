@@ -8,6 +8,45 @@ namespace asst::workshop
 // 配方列表从顶部排序栏下方开始，一直延伸到屏幕底部。
 constexpr int RecipeListTop = 78;
 
+// 每次查完当前页才决定下一步。位移按上次的滑动方向计算，不能确认两页重叠时为 nullopt。
+class RecipePager
+{
+public:
+    // 返回手指的纵向滑动距离，0 表示结束查找。
+    int next_swipe(std::optional<int> advance)
+    {
+        constexpr int MaxSwipes = 16;
+        constexpr int ShortSwipe = 245;
+        m_still = advance && *advance <= 3 ? m_still + 1 : 0;
+        // 连续两次原地不动才视为到头。从当前位置反向细查一次，覆盖初始位置不在列表顶部的情况。
+        if (m_swipes >= MaxSwipes || m_still >= 2) {
+            if (m_returning) {
+                return 0;
+            }
+            m_returning = true;
+            m_swipes = 0;
+            m_still = 0;
+        }
+
+        ++m_swipes;
+        if (m_returning) {
+            return ShortSwipe;
+        }
+        // 两页之间可能跳过了整张图标。只回拉一次，然后改用小步，避免在同一处来回滑动。
+        if (m_swipes > 1 && !advance && !m_short) {
+            m_short = true;
+            return 180;
+        }
+        return m_short ? -ShortSwipe : -320;
+    }
+
+private:
+    int m_swipes = 0;
+    int m_still = 0;
+    bool m_short = false;
+    bool m_returning = false;
+};
+
 // 首次找到图标时列表可能仍在滑动。丢失目标时只能用上次位置判断滚动方向，不能沿用旧坐标点击。
 template <typename Location>
 class RecipeSelection
