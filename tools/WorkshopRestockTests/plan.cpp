@@ -3,6 +3,7 @@
 #include "Task/Workshop/WorkshopPlan.h"
 
 #include <cassert>
+#include <chrono>
 #include <iostream>
 
 using namespace asst::workshop;
@@ -22,8 +23,24 @@ static void test_workshop_entrance()
         assert(first.observe(std::nullopt) == Action::Wait);
     }
     assert(first.observe(full) == Action::Wait);
-    assert(first.observe(mini) == Action::Wait);
-    assert(first.observe(mini) == Action::Enter);
+    using namespace std::chrono_literals;
+    const auto t = std::chrono::steady_clock::time_point {};
+    // 复扫仓库后返回基建，连续两帧小图相隔约一秒，之后才恢复到普通视图。
+    assert(first.observe(mini, true, t) == Action::Wait);
+    assert(first.observe(mini, true, t + 993ms) == Action::Wait);
+    assert(first.observe(full, false, t + 1500ms) == Action::Wait);
+    assert(first.observe(full, false, t + 1800ms) == Action::Enter);
+
+    // 真正的小图仍能使用。遮挡、移动和缩放都要重新计时。
+    Entrance compact(false);
+    assert(compact.observe(mini, true, t) == Action::Wait);
+    assert(compact.observe(mini, true, t + 2499ms) == Action::Wait);
+    assert(compact.observe(std::nullopt, false, t + 2500ms) == Action::Wait);
+    assert(compact.observe(mini, true, t + 3s) == Action::Wait);
+    assert(compact.observe(mini, true, t + 4s) == Action::Wait);
+    assert(compact.observe("shifted", true, t + 5s) == Action::Wait);
+    assert(compact.observe("shifted", true, t + 6s) == Action::Wait);
+    assert(compact.observe("shifted", true, t + 7500ms) == Action::Enter);
 
     Entrance search(false);
     for (const auto move : { Action::SwipeRight, Action::SwipeLeft, Action::NudgeRight, Action::NotFound }) {
@@ -37,6 +54,8 @@ static void test_workshop_entrance()
     for (int i = 0; i < 8; ++i) {
         assert(retry.observe(offscreen) == Action::Wait);
     }
+    assert(retry.observe(mini, true, t) == Action::Wait);
+    assert(retry.observe(mini, true, t + 1200ms) == Action::Wait);
     assert(retry.observe(full) == Action::Wait);
     assert(retry.observe(std::nullopt) == Action::Wait);
     assert(retry.observe(full) == Action::Wait);

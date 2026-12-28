@@ -23,7 +23,7 @@ bool asst::InfrastProcessingTask::enter_restock_facility(bool retry)
     Entrance entrance(retry);
     bool waiting_for_credit = false;
 
-    auto locate = [&](const cv::Mat& img) -> std::optional<Rect> {
+    auto locate = [&](const cv::Mat& img, bool& mini) -> std::optional<Rect> {
         if (img.empty()) {
             return std::nullopt;
         }
@@ -45,24 +45,47 @@ bool asst::InfrastProcessingTask::enter_restock_facility(bool retry)
         waiting_for_credit = false;
         InfrastFacilityImageAnalyzer analyzer(img);
         analyzer.set_to_be_analyzed({ facility });
-        return analyzer.analyze() ? analyzer.get_rect(facility, 0) : Rect {};
+        if (!analyzer.analyze()) {
+            return Rect {};
+        }
+        mini = analyzer.get_view_type() == InfrastFacilityImageAnalyzer::ViewType::Mini;
+        return analyzer.get_rect(facility, 0);
     };
 
     while (!need_exit() && Clock::now() < deadline) {
         const auto img = ctrler()->get_image();
-        const auto rect = locate(img);
+        const auto captured_at = Clock::now();
+        bool mini = false;
+        const auto rect = locate(img, mini);
         if (need_exit() || Clock::now() >= deadline) {
             break;
         }
-        switch (entrance.observe(rect)) {
+        switch (entrance.observe(rect, mini, captured_at)) {
         case Entrance::Action::Wait:
             if (!sleep(250)) {
                 return false;
             }
             break;
         case Entrance::Action::Enter:
-            LogInfo << __FUNCTION__ << "stable workshop" << *rect << "retry" << retry;
-            click_facility(0, *rect);
+            // 信用点 OCR 耗时较长，期间可能已放大。点击小图前用最新帧快速复核原位置。
+            if (mini) {
+                const auto latest = ctrler()->get_image();
+                if (latest.empty()) {
+                    break;
+                }
+                Matcher confirm(latest);
+                confirm.set_task_info("InfrastProcessingMini");
+                confirm.set_roi(*rect);
+                if (!confirm.analyze()) {
+                    LogInfo << __FUNCTION__ << "workshop moved before tap";
+                    break;
+                }
+                if (need_exit() || Clock::now() >= deadline) {
+                    return false;
+                }
+            }
+            LogInfo << __FUNCTION__ << "stable workshop" << *rect << "retry" << retry << "mini" << mini;
+            click_facility(0, rect->center_zoom(0.25));
             return !need_exit();
         case Entrance::Action::SwipeRight:
             swipe_to_the_right_of_main_ui();

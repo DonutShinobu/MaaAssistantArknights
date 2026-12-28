@@ -1,6 +1,7 @@
 #pragma once
 
 #include <array>
+#include <chrono>
 #include <cstddef>
 #include <optional>
 
@@ -10,6 +11,8 @@ namespace asst::workshop
 template <typename Location>
 class WorkshopEntrance
 {
+    using Clock = std::chrono::steady_clock;
+
 public:
     enum class Action
     {
@@ -26,13 +29,22 @@ public:
     {
     }
 
-    Action observe(const std::optional<Location>& location)
+    Action observe(
+        const std::optional<Location>& location,
+        bool mini = false,
+        Clock::time_point captured_at = Clock::now())
     {
-        // 两帧位置相同才操作，缩放、翻页、遮挡都会使上一次定位失效。
-        if (!location || location != m_previous) {
+        // 缩放、翻页、遮挡都会使上一次定位失效。
+        if (!location || location != m_previous || mini != m_mini_since.has_value()) {
             m_previous = location;
+            m_mini_since = mini ? std::optional(captured_at) : std::nullopt;
             return Action::Wait;
         }
+        // 基建刚载入时小图会停留多帧，放大后原位置可能是电梯。持续使用小图时仍允许进站。
+        if (m_mini_since && captured_at - *m_mini_since < std::chrono::milliseconds(2500)) {
+            return Action::Wait;
+        }
+        m_mini_since.reset();
         m_previous.reset();
         if (!location->empty()) {
             return Action::Enter;
@@ -50,5 +62,6 @@ private:
     bool m_retry;
     std::size_t m_swipes = 0;
     std::optional<Location> m_previous;
+    std::optional<Clock::time_point> m_mini_since;
 };
 }
