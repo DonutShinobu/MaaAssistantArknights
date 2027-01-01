@@ -37,12 +37,16 @@ public:
         // 缩放、翻页、遮挡都会使上一次定位失效。
         if (!location || location != m_previous || mini != m_mini_since.has_value()) {
             m_previous = location;
+            m_mini_frames = mini ? 1 : 0;
             m_mini_since = mini ? std::optional(captured_at) : std::nullopt;
             return Action::Wait;
         }
-        // 基建刚载入时小图会停留多帧，放大后原位置可能是电梯。持续使用小图时仍允许进站。
-        if (m_mini_since && captured_at - *m_mini_since < std::chrono::milliseconds(2500)) {
-            return Action::Wait;
+        // 慢速截图可能在第三帧就耗完等待时间。小图要同时满足连续帧数和时间下限，避免缩放后误点电梯。
+        if (m_mini_since) {
+            ++m_mini_frames;
+            if (m_mini_frames < 4 || captured_at - *m_mini_since < std::chrono::milliseconds(2500)) {
+                return Action::Wait;
+            }
         }
         m_mini_since.reset();
         m_previous.reset();
@@ -60,6 +64,7 @@ public:
 
 private:
     bool m_retry;
+    std::size_t m_mini_frames = 0;
     std::size_t m_swipes = 0;
     std::optional<Location> m_previous;
     std::optional<Clock::time_point> m_mini_since;

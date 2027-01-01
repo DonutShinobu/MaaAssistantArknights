@@ -18,7 +18,8 @@ bool asst::InfrastProcessingTask::enter_restock_facility(bool retry)
 {
     using Clock = std::chrono::steady_clock;
     using Entrance = workshop::WorkshopEntrance<Rect>;
-    const auto deadline = Clock::now() + std::chrono::seconds(12);
+    const auto started_at = Clock::now();
+    auto deadline = started_at + std::chrono::seconds(12);
     const auto facility = facility_name();
     Entrance entrance(retry);
     bool waiting_for_credit = false;
@@ -57,6 +58,10 @@ bool asst::InfrastProcessingTask::enter_restock_facility(bool retry)
         const auto captured_at = Clock::now();
         bool mini = false;
         const auto rect = locate(img, mini);
+        if (mini) {
+            // 反复缩放时要重新确认小图。上限从进入总览时计算，避免每帧延长等待。
+            deadline = started_at + std::chrono::seconds(18);
+        }
         if (need_exit() || Clock::now() >= deadline) {
             break;
         }
