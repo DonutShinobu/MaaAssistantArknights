@@ -309,7 +309,8 @@ std::optional<size_t> asst::InfrastProcessingTask::find_best_material_synthesis_
 bool asst::InfrastProcessingTask::locate_and_select_material_synthesis_operator(
     const infrast::Oper& target,
     bool& selection_changed,
-    double threshold)
+    double threshold,
+    int review_retries)
 {
     const int face_hash_threshold = Task.get("InfrastOperFace")->special_params[0];
     std::vector<std::string> seen_face_hashes;
@@ -357,8 +358,15 @@ bool asst::InfrastProcessingTask::locate_and_select_material_synthesis_operator(
             else {
                 Log.info("MaterialSynthesis | cached operator is already selected");
             }
-            if (!review_material_synthesis_selection(target)) {
-                return false;
+            // 模拟器可能仍返回点击前的画面。只重新截图复核，不重复点击，避免取消选择。
+            for (int attempt = 0; !review_material_synthesis_selection(target); ++attempt) {
+                if (already_selected || attempt >= review_retries || need_exit()) {
+                    return false;
+                }
+                LogInfo << __FUNCTION__ << "waiting for operator selection" << attempt + 1 << "/" << review_retries;
+                if (!sleep(300)) {
+                    return false;
+                }
             }
             selection_changed = selection_changed || !already_selected;
             return true;

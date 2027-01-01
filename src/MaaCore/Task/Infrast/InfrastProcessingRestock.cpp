@@ -196,8 +196,10 @@ std::optional<std::string>
     if (best != 0) {
         swipe_to_the_left_of_operlist();
     }
+    constexpr int ReviewRetries = 3;
     bool changed = false;
-    if (need_exit() || !locate_and_select_material_synthesis_operator(*candidate, changed, (min_mood - 0.5) / 24.0) ||
+    if (need_exit() ||
+        !locate_and_select_material_synthesis_operator(*candidate, changed, (min_mood - 0.5) / 24.0, ReviewRetries) ||
         !confirm_material_synthesis_selection()) {
         return std::nullopt;
     }

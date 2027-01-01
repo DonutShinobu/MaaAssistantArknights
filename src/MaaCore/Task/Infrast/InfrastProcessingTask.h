@@ -38,7 +38,8 @@ private:
     bool locate_and_select_material_synthesis_operator(
         const infrast::Oper& target,
         bool& selection_changed,
-        double threshold = 1.0);
+        double threshold = 1.0,
+        int review_retries = 0);
     bool review_material_synthesis_selection(const infrast::Oper& target);
     bool confirm_material_synthesis_selection();
     bool is_material_synthesis_operator_list() const;
