@@ -58,8 +58,8 @@ bool asst::InfrastProcessingTask::enter_restock_facility(bool retry)
         const auto captured_at = Clock::now();
         bool mini = false;
         const auto rect = locate(img, mini);
-        if (mini) {
-            // 反复缩放时要重新确认小图。上限从进入总览时计算，避免每帧延长等待。
+        if (rect && !rect->empty()) {
+            // 初次定位后仍可能缩放或弹出通知，给再次确认留出时间。上限从进入总览时计算。
             deadline = started_at + std::chrono::seconds(18);
         }
         if (need_exit() || Clock::now() >= deadline) {
