@@ -17,12 +17,9 @@ using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Globalization;
-using System.IO;
 using System.Linq;
 using System.Net;
 using System.Net.Http;
-using System.Security.Cryptography;
-using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
 using MaaWpfGui.Constants;
@@ -36,7 +33,7 @@ using static MaaWpfGui.ViewModels.Dialogs.VersionUpdateDialogViewModel;
 
 namespace MaaWpfGui.Helper;
 
-public static class GitHubUpdateHelper
+public static partial class GitHubUpdateHelper
 {
     private static readonly ILogger _logger = Log.ForContext(typeof(GitHubUpdateHelper));
     private static readonly ConcurrentDictionary<string, CachedManifest> _manifestCache = new();
@@ -146,92 +143,25 @@ public static class GitHubUpdateHelper
         }
     }
 
-    // Program updates and repairs share one source. The resource updater uses RequestAsync independently.
-    internal static async Task<(JObject? Release, JObject? Asset, CheckUpdateRetT Ret)> GetWorkshopReleaseAsync(UpdateCredentialRequest? request)
+    public static async Task<(JObject? Data, CheckUpdateRetT Ret)> GetLatestReleaseAsync(UpdateCredentialRequest request, string channel)
     {
-        try
+        if (channel is not ("stable" or "beta" or "alpha"))
         {
-            JObject? release;
-            if (request is { } check)
-            {
-                var api = $"{MaaUrls.GitHubApi}/repos/{MaaUrls.WorkshopRepository}/releases/latest";
-                var (data, ret) = await RequestAsync(api, check, cacheManifest: true).ConfigureAwait(false);
-                if (ret != CheckUpdateRetT.OK)
-                {
-                    return (null, null, ret);
-                }
-
-                release = data;
-            }
-            else
-            {
-                // GitHub's anonymous REST quota is shared by all users on the same public IP.
-                var manifest = new Uri($"{MaaUrls.WorkshopReleases}/latest/download/workshop.json");
-                using var response = await Instances.HttpService.GetAsync(manifest).ConfigureAwait(false);
-                if (!response.IsSuccessStatusCode)
-                {
-                    return (null, null, CheckUpdateRetT.NetworkError);
-                }
-
-                release = JObject.Parse(await response.Content.ReadAsStringAsync().ConfigureAwait(false));
-            }
-
-            var asset = SelectWorkshopAsset(release);
-            return asset is null ? (null, null, CheckUpdateRetT.FailedToGetInfo) : (release, asset, CheckUpdateRetT.OK);
-        }
-        catch (OperationCanceledException) when (request?.CancellationToken.IsCancellationRequested == true)
-        {
-            return (null, null, CheckUpdateRetT.NoNeedToUpdate);
-        }
-        catch (Exception ex)
-        {
-            _logger.Warning("Failed to read Workshop release: {ExceptionType}", ex.GetType().Name);
-            return (null, null, CheckUpdateRetT.NetworkError);
-        }
-    }
-
-    internal static JObject? SelectWorkshopAsset(JObject? release)
-    {
-        if (release?["draft"]?.Type != JTokenType.Boolean || release.Value<bool>("draft") ||
-            release["prerelease"]?.Type != JTokenType.Boolean || release.Value<bool>("prerelease") ||
-            release["tag_name"]?.Value<string>() is not { } tag ||
-            !Regex.IsMatch(tag, @"\Av[0-9]+\.[0-9]+\.[0-9]+-workshop\.[1-9][0-9]*\z") ||
-            !SemVersion.TryParse(tag, SemVersionStyles.AllowLowerV, out _) ||
-            release["html_url"]?.Value<string>() != $"{MaaUrls.WorkshopReleases}/tag/{tag}" ||
-            release["assets"] is not JArray assets)
-        {
-            return null;
+            return (null, CheckUpdateRetT.FailedToGetInfo);
         }
 
-        var file = $"MAA-{tag}-win-x64.zip";
-        var matches = assets.OfType<JObject>().Where(a => a["name"]?.Value<string>() == file).Take(2).ToList();
-        if (matches.Count != 1)
+        // Use the publisher's channel selection and combined full/OTA asset list.
+        // Authentication stays on api.github.com; this cache is separate from MAA API data.
+        var (manifest, ret) = await RequestAsync(
+            $"{MaaUrls.GitHubApi}/repos/MaaAssistantArknights/MaaRelease/contents/MaaAssistantArknights/api/version/{channel}.json?ref=main",
+            request, cacheManifest: true, rawContent: true).ConfigureAwait(false);
+        if (ret != CheckUpdateRetT.OK)
         {
-            return null;
+            return (null, ret);
         }
 
-        var asset = matches[0];
-        if (asset["state"]?.Value<string>() != "uploaded" || asset.Value<long>("size") <= 0 ||
-            !Regex.IsMatch(asset["digest"]?.Value<string>() ?? string.Empty, @"\Asha256:[0-9a-fA-F]{64}\z") ||
-            GetBrowserDownloadUrl(asset) != $"{MaaUrls.WorkshopReleases}/download/{tag}/{file}" ||
-            asset.Value<long>("id") <= 0 || asset["url"]?.Value<string>() != $"{MaaUrls.GitHubApi}/repos/{MaaUrls.WorkshopRepository}/releases/assets/{asset["id"]}")
-        {
-            return null;
-        }
-
-        return asset;
-    }
-
-    internal static async Task<bool> VerifyWorkshopPackageAsync(string path, JObject asset, CancellationToken token)
-    {
-        await using var file = File.OpenRead(path);
-        if (file.Length != asset.Value<long>("size"))
-        {
-            return false;
-        }
-
-        var hash = await SHA256.HashDataAsync(file, token).ConfigureAwait(false);
-        return string.Equals($"sha256:{Convert.ToHexString(hash)}", asset.Value<string>("digest"), StringComparison.OrdinalIgnoreCase);
+        var release = GetManifestRelease(manifest)?.DeepClone() as JObject;
+        return (release, release is null ? CheckUpdateRetT.FailedToGetInfo : CheckUpdateRetT.OK);
     }
 
     public static async Task<string?> ResolveAssetApiUrlAsync(JObject asset, UpdateCredentialRequest request)
@@ -300,6 +230,19 @@ public static class GitHubUpdateHelper
             _logger.Warning("Failed to resolve GitHub release asset: {ExceptionType}", ex.GetType().Name);
             return null;
         }
+    }
+
+    private static JObject? GetManifestRelease(JToken? manifest)
+    {
+        if (manifest is not JObject data || data["version"]?.Type != JTokenType.String ||
+            !SemVersion.TryParse(data.Value<string>("version"), SemVersionStyles.AllowLowerV, out _) ||
+            data["details"] is not JObject release || release["assets"] is not JArray ||
+            release.Value<bool>("draft") || release["tag_name"]?.Value<string>() != data.Value<string>("version"))
+        {
+            return null;
+        }
+
+        return release;
     }
 
     private static bool IsUpdateRepository(string owner, string repository) =>

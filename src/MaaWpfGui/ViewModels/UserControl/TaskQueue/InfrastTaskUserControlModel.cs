@@ -95,11 +95,6 @@ public class InfrastTaskUserControlModel : TaskSettingsViewModel, InfrastTaskUse
         ("旅骨", "Infrast.Fiammetta.Target.Hbound"),
     ];
 
-    /// <summary>
-    /// Gets the visibility of task setting views.
-    /// </summary>
-    public static TaskSettingVisibilityInfo TaskSettingVisibilities => TaskSettingVisibilityInfo.Instance;
-
     private void RefreshInfrastRoomList()
     {
         var preList = GetTaskConfig<InfrastTask>().RoomList;
@@ -413,8 +408,6 @@ public class InfrastTaskUserControlModel : TaskSettingsViewModel, InfrastTaskUse
             {
                 CustomInfrastFile = Path.Combine(PathsHelper.ResourceDir, "custom_infrast", value);
             }
-
-            ConfigurationHelper.SetValue(ConfigurationKeys.DefaultInfrast, value);
         }
     }
 
@@ -589,8 +582,9 @@ public class InfrastTaskUserControlModel : TaskSettingsViewModel, InfrastTaskUse
                 AchievementTrackerHelper.Instance.Unlock(AchievementIds.PrivateDormManager);
             }
         }
-        catch (Exception)
+        catch (Exception ex)
         {
+            _logger.Warning(ex, "Failed to parse custom infrast file");
             CustomInfrastPlanList = [];
             Instances.TaskQueueViewModel.AddLog(LocalizationHelper.GetString("Infrast.Custom.FileParseFailed"), UiLogColor.Error);
         }

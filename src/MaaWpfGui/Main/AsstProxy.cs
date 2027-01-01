@@ -207,6 +207,11 @@ public class AsstProxy
         AsstSetConnectionExtras("ModAVD", extras);
     }
 
+    private static void AsstSetConnectionExtrasWsa(string extras)
+    {
+        AsstSetConnectionExtras("WSA", extras);
+    }
+
     private static void AsstSetConnectionExtrasArps(string extras)
     {
         AsstSetConnectionExtras("ARPS", extras);
@@ -259,7 +264,7 @@ public class AsstProxy
                 readSize = MaaService.AsstGetImage(handle, ptr, (ulong)buffer.Length);
             }
 
-            if (readSize == MaaService.AsstGetNullSize())
+            if (readSize == 0 || readSize == MaaService.AsstGetNullSize())
             {
                 return null;
             }
@@ -341,7 +346,7 @@ public class AsstProxy
             readSize = MaaService.AsstGetImageBgr(handle, ptr, TotalSize);
         }
 
-        if (readSize == MaaService.AsstGetNullSize())
+        if (readSize != TotalSize)
         {
             ArrayPool<byte>.Shared.Return(buffer);
             return null;
@@ -547,6 +552,10 @@ public class AsstProxy
         {
             string pcPlatformRes = Path.Combine(mainRes, "platform_diff", "PC", "resource");
             loaded &= LoadResIfExists(pcPlatformRes);
+            if (clientType is not ClientType.Official and not ClientType.Bilibili)
+            {
+                loaded &= LoadResIfExists(Path.Combine(mainRes, "platform_diff", "PC", "global", clientType.ToCustomString(), "resource"));
+            }
         }
 
         return loaded;
@@ -597,7 +606,7 @@ public class AsstProxy
             }
             catch (Exception ex)
             {
-                _logger.Error("Failed to move tasks.json: {ExMessage}", ex.Message);
+                _logger.Error(ex, "Failed to move tasks.json");
             }
         }
     }
@@ -631,19 +640,12 @@ public class AsstProxy
     /// </summary>
     /// <remarks>
     /// 当 GPU 不受推荐（存在兼容性问题）、驱动版本过旧（超过两年）或驱动信息无法读取时，
-    /// 会向任务队列写入警告级别的日志。
+    /// 会向任务队列写入警告级别的日志；系统默认 GPU 不可用、GPU 加速因此未启用时同样会提示。
+    /// 提示一律依据启动（Init）时解析出的选择，不重新解析。
     /// 本方法在程序启动（Init）与每次开始运行时都会调用，
     /// 以保证提示在日志被清空后仍能重新显示，避免被自动运行刷掉。
     /// </remarks>
     public void LogGpuStatus()
-    {
-        if (!Bootstrapper.IsDemoMode && GpuOption.GetCurrent() is GpuOption.EnableOption option)
-        {
-            LogGpuStatus(option);
-        }
-    }
-
-    private void LogGpuStatus(GpuOption.EnableOption x)
     {
         if (Bootstrapper.IsDemoMode)
         {
@@ -651,6 +653,38 @@ public class AsstProxy
             return;
         }
 
+        if (_gpuSelection is not { } selection)
+        {
+            return;
+        }
+
+        if (selection.Option is GpuOption.EnableOption x)
+        {
+            LogGpuStatus(x);
+        }
+        else if (selection.UnusableDefault is { } unusableDefault)
+        {
+            LogGpuAutoFallback(unusableDefault);
+        }
+    }
+
+    /// <summary>
+    /// 系统默认 GPU 不可用、GPU 加速因此未启用时，在任务队列与日志中输出原因。
+    /// </summary>
+    /// <param name="systemDefault">不可用的系统默认 GPU。</param>
+    private void LogGpuAutoFallback(GpuOption.SystemDefaultOption systemDefault)
+    {
+        var description = systemDefault.GpuInfo.Description;
+        var unavailable = systemDefault.IsUnavailable;
+        var message = LocalizationHelper.GetStringFormat(
+            unavailable ? "Settings.Performance.Gpu.DefaultUnavailableMessage" : "Settings.Performance.Gpu.DefaultDeprecatedMessage",
+            description);
+        Instances.TaskQueueViewModel.AddLog(message, UiLogColor.Warning);
+        _logger.Warning("GPU acceleration disabled: system default GPU {Description} is {Reason}", description, unavailable ? "unavailable" : "deprecated");
+    }
+
+    private void LogGpuStatus(GpuOption.EnableOption x)
+    {
         var info = x.GpuInfo;
         var description = info?.Description;
         var version = info?.DriverVersion;
@@ -701,9 +735,12 @@ public class AsstProxy
             return;
         }
 
-        if (GpuOption.GetCurrent() is GpuOption.EnableOption x)
+        var gpuSelection = GpuOption.ResolveCurrent(null);
+        _gpuSelection = gpuSelection;
+        LogGpuStatus();
+
+        if (gpuSelection.Option is GpuOption.EnableOption x)
         {
-            LogGpuStatus(x);
             var backend = ConfigFactory.Root.Gui.Performance.Backend;
             var selector = backend switch
             {
@@ -915,6 +952,10 @@ public class AsstProxy
     private readonly object _handleLock = new();
     private AsstHandle _handle;
 
+    // Init 时按配置与显卡可用性解析出的选择；内核的 GPU 设备在资源加载后不能切换，
+    // 之后的 GPU 提示一律读它而不重新解析，避免运行期间显卡状态变化使提示与实际使用的设备不符
+    private volatile GpuOption.GpuSelection? _gpuSelection;
+
     // 销毁开始（锁内置位）后 Core 回调一律丢弃
     private volatile bool _destroying;
 
@@ -951,13 +992,13 @@ public class AsstProxy
                 _lastFacilityCardKey = null; // 新任务链开始，上一链的设施卡片标识不再有效
                 goto case AsstMsg.TaskChainExtraInfo; // fallthrough
             case AsstMsg.AllTasksCompleted:
-            case AsstMsg.AsyncCallInfo:
             case AsstMsg.Destroyed:
             case AsstMsg.TaskChainError:
             case AsstMsg.TaskChainCompleted:
             case AsstMsg.TaskChainStopped:
                 Instances.TaskQueueViewModel.Running = false;
                 goto case AsstMsg.TaskChainExtraInfo; // fallthrough
+            case AsstMsg.AsyncCallInfo:
             case AsstMsg.TaskChainExtraInfo:
                 ProcTaskChainMsg(msg, details);
                 break;
@@ -974,7 +1015,7 @@ public class AsstProxy
                 }
                 catch (Exception ex)
                 {
-                    _logger.Error("Failed to parse SubTaskMsg: {ExMessage}\nSubTaskMsg:{SubTaskMsg}", ex.Message, details);
+                    _logger.Error(ex, "Failed to parse SubTaskMsg: {SubTaskMsg}", details);
                 }
                 break;
 
@@ -1163,7 +1204,8 @@ public class AsstProxy
 
                     StringBuilder fastestScreencapStringBuilder = new();
                     string color = UiLogColor.Trace;
-                    if (int.TryParse(costString, out var timeCost))
+                    bool costParsed = int.TryParse(costString, out var timeCost);
+                    if (costParsed)
                     {
                         switch (timeCost)
                         {
@@ -1273,6 +1315,12 @@ public class AsstProxy
                             }
 
                             break;
+                    }
+
+                    // 按实际最快截图方式判定：WsaExtras 耗时 < 100ms 时着专属色，不参与 needToStop 以免误停任务。
+                    if (costParsed && method == "WsaExtras" && timeCost < 100)
+                    {
+                        color = UiLogColor.WsaSpecialScreenshot;
                     }
 
                     fastestScreencapStringBuilder.Insert(0, LocalizationHelper.GetStringFormat("Asst.Connection.FastestWayToScreencap", costString, method));
@@ -1399,7 +1447,7 @@ public class AsstProxy
                 default:
                     {
                         // 高配电脑未开截图增强时耗时也常在 100ms 以上，此档不告警，仅提示可优化
-                        if (avgInt >= 100 && SettingsViewModel.ConnectSettings.ScreencapMethod is not ("MumuExtras" or "LDExtras" or "ModAvdExtras" or "ARPS"))
+                        if (avgInt >= 100 && SettingsViewModel.ConnectSettings.ScreencapMethod is not ("MumuExtras" or "LDExtras" or "ModAvdExtras" or "WsaExtras" or "ARPS"))
                         {
                             AddLog(LocalizationHelper.GetStringFormat("Asst.Connection.FastestWayToScreencap.InfoTip", avgInt), UiLogColor.Info);
                         }
@@ -1485,7 +1533,9 @@ public class AsstProxy
 
                     // details.details.error 为 Core 侧 TaskExceptionKind 名，普通识别错误无此字段
                     var exceptionKind = details["details"]?["error"]?.ToString();
-                    var localizedTaskChain = LocalizationHelper.GetString(TaskChainLocalizationKey(taskChain));
+                    var task = FindQueueTask(taskId);
+                    var taskName = task?.NameOrTaskType ?? LocalizationHelper.GetString(TaskChainLocalizationKey(taskChain));
+                    taskName += GetMultiChainTaskNameSuffix(task, taskChain, taskId);
                     if (exceptionKind == "GpuDeviceRemoved")
                     {
                         Bootstrapper.MarkRequiresRestart();
@@ -1493,9 +1543,9 @@ public class AsstProxy
 
                     var log = exceptionKind switch
                     {
-                        "OutOfMemory" => LocalizationHelper.GetStringFormat("Asst.TaskQueue.OutOfMemory", localizedTaskChain),
-                        "GpuDeviceRemoved" => LocalizationHelper.GetStringFormat("Asst.TaskQueue.GpuDeviceRemoved", localizedTaskChain),
-                        _ => LocalizationHelper.GetString("Asst.TaskQueue.TaskError") + localizedTaskChain,
+                        "OutOfMemory" => LocalizationHelper.GetStringFormat("Asst.TaskQueue.OutOfMemory", taskName),
+                        "GpuDeviceRemoved" => LocalizationHelper.GetStringFormat("Asst.TaskQueue.GpuDeviceRemoved", taskName),
+                        _ => LocalizationHelper.GetString("Asst.TaskQueue.TaskError") + taskName,
                     };
                     void DisplayErrorLog() => Instances.TaskQueueViewModel.DisplayLog(log, UiLogColor.Error,
                         updateCardImage: true, fetchLatestImage: true, useCardImageAsToolTip: true);
@@ -1519,10 +1569,7 @@ public class AsstProxy
             case AsstMsg.TaskChainStart:
                 {
                     _taskChainStartTimes[taskId] = Stopwatch.GetTimestamp();
-                    var taskIndex = Instances.TaskQueueViewModel.TaskItemViewModels.FirstOrDefault(i => i.TaskIds.Contains(taskId))?.Index ?? -1;
-                    var task = taskIndex >= 0 && taskIndex < ConfigFactory.CurrentConfig.TaskQueue.Count
-                        ? ConfigFactory.CurrentConfig.TaskQueue[taskIndex]
-                        : null;
+                    var task = FindQueueTask(taskId);
                     var taskName = task?.NameOrTaskType ?? $"({LocalizationHelper.GetString(TaskChainLocalizationKey(taskChain))})";
                     taskName += GetMultiChainTaskNameSuffix(task, taskChain, taskId);
                     Instances.TaskQueueViewModel.AddLogSection(LocalizationHelper.GetString("Asst.TaskQueue.StartTask") + taskName, decoratePlainText: false);
@@ -1545,10 +1592,7 @@ public class AsstProxy
                         : string.Empty;
                     UpdateTaskStatus(taskId, TaskStatus.Completed);
 
-                    var taskIndex = Instances.TaskQueueViewModel.TaskItemViewModels.FirstOrDefault(i => i.TaskIds.Contains(taskId))?.Index ?? -1;
-                    var task = taskIndex >= 0 && taskIndex < ConfigFactory.CurrentConfig.TaskQueue.Count
-                        ? ConfigFactory.CurrentConfig.TaskQueue[taskIndex]
-                        : null;
+                    var task = FindQueueTask(taskId);
                     switch (taskChain)
                     {
                         case "Infrast":
@@ -1626,7 +1670,7 @@ public class AsstProxy
                     {
                         // 与手动停止入口共享发射权（copilot 日志走下方 AddLog，不进任务日志）
                         _ = Instances.TaskQueueViewModel.RunStopScriptOnceAsync(showLog: false);
-                        if (!string.IsNullOrWhiteSpace(SettingsViewModel.GameSettings.EndsWithScript))
+                        if (SettingsViewModel.GameSettings.CanRunScript(GameSettingsUserControlModel.EndWithScriptKey))
                         {
                             Instances.CopilotViewModel.AddLog(LocalizationHelper.GetString(GameSettingsUserControlModel.EndWithScriptKey));
                         }
@@ -1767,6 +1811,19 @@ public class AsstProxy
             default:
                 throw new ArgumentOutOfRangeException(nameof(msg), msg, null);
         }
+    }
+
+    private static BaseTask? FindQueueTask(AsstTaskId taskId)
+    {
+        if (taskId <= 0)
+        {
+            return null;
+        }
+
+        var index = Instances.TaskQueueViewModel.TaskItemViewModels.FirstOrDefault(i => i.TaskIds.Contains(taskId))?.Index ?? -1;
+        return index >= 0 && index < ConfigFactory.CurrentConfig.TaskQueue.Count
+            ? ConfigFactory.CurrentConfig.TaskQueue[index]
+            : null;
     }
 
     /// <summary>
@@ -1953,7 +2010,7 @@ public class AsstProxy
                         && Instances.TaskQueueViewModel.TaskItemViewModels.FirstOrDefault(i => i.TaskIds.Contains(taskId))?.Index is int index and > -1
                         && index <= ConfigFactory.CurrentConfig.TaskQueue.Count
                         && ConfigFactory.CurrentConfig.TaskQueue[index] is Configuration.Single.MaaTask.FightTask fight
-                        && FightTaskUserControlModel.GetFightStage(fight.StagePlan) == FightTaskUserControlModel.AnnihilationName)
+                        && string.Equals(FightTaskUserControlModel.GetFightStage(fight.StagePlan), FightTaskUserControlModel.AnnihilationName, StringComparison.OrdinalIgnoreCase))
                     {
                         Instances.TaskQueueViewModel.AddLog(LocalizationHelper.GetString("TaskQueue.Annihilation.Stage") + ", " + LocalizationHelper.GetString("Asst.Drop.GiveUpUploadingPenguins"));
                         break;
@@ -3312,8 +3369,9 @@ public class AsstProxy
             client.Close();
             return false;
         }
-        catch
+        catch (Exception ex)
         {
+            _logger.Debug(ex, "ADB TCP probe failed for {Address}", address);
             return false;
         }
     }
@@ -3582,43 +3640,6 @@ public class AsstProxy
     {
         _lastConnectionError = string.Empty;
 
-        if (ConnectSettingsUserControlModel.Instance.ExtraConfig is MuMu12Extra mumu12)
-        {
-            AsstSetConnectionExtrasMuMu(mumu12.Config);
-        }
-        else if (ConnectSettingsUserControlModel.Instance.ExtraConfig is LDPlayerExtra ldPlayer)
-        {
-            AsstSetConnectionExtrasLdPlayer(ldPlayer.Config);
-        }
-        else if (SettingsViewModel.ConnectSettings.ExtraConfig is ModAvdExtra modAvd)
-        {
-            AsstSetConnectionExtrasModAvd(modAvd.Config);
-        }
-        else if (SettingsViewModel.ConnectSettings.ExtraConfig is ArpsExtra arps)
-        {
-            if (SettingsViewModel.ConnectSettings.TouchMode == TouchMode.MaaFwAdb)
-            {
-                var arpsError = LocalizationHelper.GetString("Connection.ARPS.NotEnabledMessage");
-                Instances.TaskQueueViewModel.AddLog(arpsError, UiLogColor.Error);
-                Instances.CopilotViewModel.AddLog(arpsError, UiLogColor.Error, showTime: false);
-                error = arpsError;
-                return false;
-            }
-
-            AsstSetConnectionExtrasArps(arps.Config);
-        }
-
-        switch (SettingsViewModel.ConnectSettings.ConnectConfig)
-        {
-            case ConnectConfig.WSA:
-            case ConnectConfig.Androws:
-                AsstSetInstanceOption(InstanceOptionKey.ClientType, SettingsViewModel.GameSettings.ClientType.ToCustomString());
-                break;
-            default:
-                AsstSetInstanceOption(InstanceOptionKey.ClientType, string.Empty);
-                break;
-        }
-
         if (SettingsViewModel.ConnectSettings.AutoDetectConnection)
         {
             if (!AutoDetectConnection(ref error))
@@ -3626,6 +3647,14 @@ public class AsstProxy
                 return false;
             }
         }
+
+        // 必须在自动探测之后下发：AutoDetectConnection 可能把 ConnectConfig / ConnectAddress
+        // 换成另一个模拟器（例如从其他预设探测到 WSA）。若在下发连接前就取 Extras 与 ClientType，
+        // 核心收到的仍是探测前的旧配置 —— 切到 WSA 时会拿不到 WsaExtra（窗口抓帧/触控退回通用实现）
+        // 也拿不到 ClientType（游戏包名/窗口名匹配失败）。
+        // 对 MuMu12 / LDPlayer / ModAVD 无副作用：探测只会把 ConnectConfig 改成它们之一，
+        // 那时取到的正是探测结果对应的 Extras，与探测前保持一致的语义，链路反而更一致。
+        ApplyConnectionExtras();
 
         if (Connected && _connectedAdb == SettingsViewModel.ConnectSettings.AdbPath &&
             _connectedAddress == SettingsViewModel.ConnectSettings.ConnectAddress)
@@ -3720,6 +3749,46 @@ public class AsstProxy
         }
 
         return ret;
+    }
+
+    /// <summary>
+    /// 下发当前连接配置对应的模拟器 Extras 与实例选项 <see cref="InstanceOptionKey.ClientType"/>。
+    /// 必须在自动探测之后调用，否则核心拿到的是探测前的旧预设。
+    /// </summary>
+    private void ApplyConnectionExtras()
+    {
+        if (ConnectSettingsUserControlModel.Instance.ExtraConfig is MuMu12Extra mumu12)
+        {
+            AsstSetConnectionExtrasMuMu(mumu12.Config);
+        }
+        else if (ConnectSettingsUserControlModel.Instance.ExtraConfig is LDPlayerExtra ldPlayer)
+        {
+            AsstSetConnectionExtrasLdPlayer(ldPlayer.Config);
+        }
+        else if (SettingsViewModel.ConnectSettings.ExtraConfig is ModAvdExtra modAvd)
+        {
+            AsstSetConnectionExtrasModAvd(modAvd.Config);
+        }
+        else if (SettingsViewModel.ConnectSettings.ExtraConfig is WsaExtra wsa)
+        {
+            AsstSetConnectionExtrasWsa(wsa.Config);
+        }
+        else if (SettingsViewModel.ConnectSettings.ExtraConfig is ArpsExtra arps)
+        {
+            AsstSetConnectionExtrasArps(arps.Config);
+        }
+
+        switch (SettingsViewModel.ConnectSettings.ConnectConfig)
+        {
+            case ConnectConfig.WSA:
+            case ConnectConfig.WSAOld:
+            case ConnectConfig.Androws:
+                AsstSetInstanceOption(InstanceOptionKey.ClientType, SettingsViewModel.GameSettings.ClientType.ToCustomString());
+                break;
+            default:
+                AsstSetInstanceOption(InstanceOptionKey.ClientType, string.Empty);
+                break;
+        }
     }
 
     private static bool AutoDetectConnection(ref string error)
@@ -4028,6 +4097,26 @@ public class AsstProxy
                 : null,
         };
 
+        var (type, param) = task.Serialize();
+        return AsstAppendTaskWithEncoding(TaskType.MiniGame, type, param) && AsstStart();
+    }
+
+    /// <summary>
+    /// 按顺序提交多条小游戏自定义任务并在单条任务链内依次执行。
+    /// </summary>
+    /// <param name="taskNames">要依次执行的任务名列表（tasks.json 中的 key）。</param>
+    /// <returns>追加并启动成功时返回 true。</returns>
+    public bool AsstMiniGame(IReadOnlyList<string> taskNames)
+    {
+        if (taskNames.Count == 0)
+        {
+            return false;
+        }
+
+        var task = new AsstCustomTask {
+            CustomTasks = [.. taskNames],
+            Sequential = taskNames.Count > 1 ? true : null,
+        };
         var (type, param) = task.Serialize();
         return AsstAppendTaskWithEncoding(TaskType.MiniGame, type, param) && AsstStart();
     }

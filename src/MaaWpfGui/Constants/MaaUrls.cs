@@ -11,7 +11,7 @@
 // but WITHOUT ANY WARRANTY
 // </copyright>
 
-using MaaWpfGui.Configuration.Factory;
+using MaaWpfGui.Helper;
 
 namespace MaaWpfGui.Constants;
 
@@ -74,7 +74,7 @@ public static class MaaUrls
     public const string AdbMaaMirror2DownloadUrl = "https://api2.maa.plus/MaaAssistantArknights/api/binaries/adb-windows.zip";
     public const string GoogleAdbFilename = "adb-windows.zip";
 
-    private static string Language => ConfigFactory.Root.Gui.Localization;
+    private static string Language => LocalizationHelper.CurrentCulture;
 
     private const string MaaDocs = "https://docs.maa.plus";
 
@@ -82,7 +82,7 @@ public static class MaaUrls
     public static string HelpUri => $"{MaaDocs}/{Language}/manual/faq.html";
 
     // YostarEN resolution info
-    public static string YostarENResolution => $"{MaaDocs}/{Language}/";
+    public static string YostarENResolution => $"{MaaDocs}/{Language}/manual/newbie.html";
 
     // 外服适配教程
     public static string OverseasAdaptation => $"{MaaDocs}/{Language}/develop/overseas-client-adaptation.html";

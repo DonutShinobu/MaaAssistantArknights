@@ -40,7 +40,7 @@ public class HttpService : IHttpService
 {
     private readonly string _userAgent;
 
-    private readonly ILogger _logger = Log.ForContext<HttpService>();
+    private static readonly ILogger _logger = Log.ForContext<HttpService>();
     private readonly Lock _clientLock = new();
     private readonly Dictionary<HttpClient, int> _activeRequests = [];
     private readonly HashSet<HttpClient> _retiredClients = [];
@@ -115,7 +115,7 @@ public class HttpService : IHttpService
         }
         catch (Exception e)
         {
-            _logger.Error(e, "Failed to send GET request to {Uri}", uri);
+            _logger.Error(e, "Failed to send HEAD request to {Uri}", uri.GetLeftPart(uriPartial));
             return -1.0;
         }
     }
@@ -279,7 +279,7 @@ public class HttpService : IHttpService
         string fileNameWithTemp = fileName + ".temp";
         string fullFilePath = Path.Combine(fileDir, fileName);
         string fullFilePathWithTemp = Path.Combine(fileDir, fileNameWithTemp);
-        _logger.Information("Start to download file from {Uri} and save to {TempPath}", uri, fullFilePathWithTemp);
+        _logger.Information("Start to download file from {Uri} and save to {TempPath}", uri.GetLeftPart(UriPartial.Path), fullFilePathWithTemp);
 
         HttpStatusCode? statusCode = null;
         try
@@ -288,7 +288,7 @@ public class HttpService : IHttpService
                 ? new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
                 : new Dictionary<string, string>(extraHeader, StringComparer.OrdinalIgnoreCase);
             headers["Accept"] = contentType ?? "application/octet-stream";
-            using var response = await GetAsync(uri, extraHeader: headers, httpCompletionOption: HttpCompletionOption.ResponseHeadersRead, token: token).ConfigureAwait(false);
+            using var response = await GetAsync(uri, extraHeader: headers, httpCompletionOption: HttpCompletionOption.ResponseHeadersRead, uriPartial: UriPartial.Path, token: token).ConfigureAwait(false);
             token.ThrowIfCancellationRequested();
             statusCode = response.StatusCode;
             if (response.StatusCode != HttpStatusCode.OK)
@@ -306,11 +306,11 @@ public class HttpService : IHttpService
                 // 记录初始化
                 long value = 0;
                 int valueInOneSecond = 0;
-                long fileMaximum = response.Content.Headers.ContentLength ?? 1;
+                long? fileMaximum = response.Content.Headers.ContentLength;
                 DateTime beforeDt = DateTime.Now;
 
                 // Dangerous action
-                VersionUpdateDialogViewModel.OutputDownloadProgress();
+                VersionUpdateDialogViewModel.OutputDownloadProgress(maximum: fileMaximum);
 
                 byte[] buffer = new byte[81920];
                 while (true)
@@ -412,12 +412,14 @@ public class HttpService : IHttpService
                 var body = await response.Content.ReadAsStringAsync(timeout.Token).ConfigureAwait(false);
                 rateLimited = body.Contains("rate limit", StringComparison.OrdinalIgnoreCase);
             }
-            catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+            catch (OperationCanceledException ex) when (!cancellationToken.IsCancellationRequested)
             {
                 // Failure to read an error body must not discard the known HTTP status.
+                _logger.Debug(ex, "Timed out while reading 403 response body for rate-limit detection");
             }
-            catch (HttpRequestException)
+            catch (HttpRequestException ex)
             {
+                _logger.Debug(ex, "Failed to read 403 response body for rate-limit detection");
             }
         }
 

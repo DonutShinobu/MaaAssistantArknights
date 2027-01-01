@@ -73,6 +73,7 @@ Built-in features include:
   - Event shop exchange
   - Green ticket shop exchange
   - Yellow ticket shop exchange
+  - Red ticket shop exchange
   - Reclamation Algorithm shop exchange
   - Automatically Raise Potential
   - Missing Material Synthesis
